@@ -49,6 +49,8 @@ xcodebuild test -project FoilIOS.xcodeproj -scheme FoilIOS \
 
 Physical-device testing requires the local WDA setup described in
 `docs/ios-physical-automation-runbook.md`.
+The Apple Agent Kit physical readiness workflow and private adapter contract are
+documented in `docs/apple-agent-kit-physical-adopter.md`.
 
 Closed-beta feedback triage is documented in
 `docs/ios-beta-feedback-triage.md`.
