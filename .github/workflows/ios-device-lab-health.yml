@@ -32,7 +32,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: neonwatty/apple-agent-kit
-          ref: 578d50c5115a26ff596672f5102eab7370e6b66f
+          ref: 97e045b124330bf19a017e7a4f2b8808949e2db5
           path: .aak/apple-agent-kit
 
       - name: Materialize private adapter
