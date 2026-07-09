@@ -19,6 +19,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 HARNESS = REPO_ROOT / "scripts" / "ios-physical-harness.py"
 ADAPTER_NAME = "foil-ios"
 PLATFORM = "ios"
+WDA_URL_ENV = "FOIL_IOS_WDA_URL"
 
 
 def utc_now() -> str:
@@ -27,8 +28,12 @@ def utc_now() -> str:
 
 def run_harness_preflight() -> tuple[int, dict[str, Any], int]:
     started = time.monotonic()
+    command = [sys.executable, str(HARNESS), "preflight", "--strict"]
+    wda_url = os.environ.get(WDA_URL_ENV, "").strip()
+    if wda_url:
+        command.extend(["--wda-url", wda_url])
     completed = subprocess.run(
-        [sys.executable, str(HARNESS), "preflight", "--strict"],
+        command,
         cwd=REPO_ROOT,
         check=False,
         capture_output=True,
