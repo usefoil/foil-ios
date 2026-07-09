@@ -26,6 +26,7 @@ The secret adapter must include:
 - `physicalDevice.deviceAlias` as an opaque alias.
 - `physicalDevice.labHealthCommand` set to `python3 scripts/aak-ios-physical-receipt.py lab-health`.
 - `physicalDevice.readinessCommand` set to `python3 scripts/aak-ios-physical-receipt.py readiness`.
+- `physicalDevice.privateEnv.FOIL_IOS_WDA_URL` set only when the approved WDA endpoint is not reachable through the default localhost tunnel.
 - `physicalDevice.labHealthReceiptPath` set to `artifacts/ios-device-lab-health/ios-device-lab-health.receipt.json`.
 - `physicalDevice.receiptPath` set to `artifacts/ios-physical-device/ios-physical-device.receipt.json`.
 - `physicalDevice.allowedEvidence` containing `hashes`.
