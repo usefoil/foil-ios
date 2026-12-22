@@ -207,6 +207,12 @@ jobs:
           set -euo pipefail
           scripts/ios-physical-harness.py self-test | tee ci-artifacts/physical-harness-self-test.txt
 
+      - name: Check keyboard recording and dictation fixtures offline
+        run: |
+          set -euo pipefail
+          node --test scripts/test-keyboard-recorder.mjs
+          python3 -B scripts/test_ios_dictation_matrix.py
+
       - name: Run source line-count and max-lines ratchet
         run: |
           set -euo pipefail

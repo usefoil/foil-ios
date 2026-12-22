@@ -1,4 +1,8 @@
 name: FoilIOS
+configs:
+  Debug: debug
+  Release: release
+  Local: release
 options:
   bundleIdPrefix: com.neonwatty
   deploymentTarget:
@@ -6,11 +10,15 @@ options:
 settings:
   base:
     CODE_SIGN_STYLE: Automatic
-    CURRENT_PROJECT_VERSION: 13
+    CURRENT_PROJECT_VERSION: 46
     DEVELOPMENT_TEAM: B3A6AN2HA4
     MARKETING_VERSION: 0.1.0
     SWIFT_VERSION: 5.0
     TARGETED_DEVICE_FAMILY: 1
+  configs:
+    Local:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) FOIL_LOCAL_HANDOFF"
+      CURRENT_PROJECT_VERSION: 46.1
 targets:
   FoilIOS:
     type: application
@@ -43,6 +51,10 @@ targets:
           - CFBundleURLName: com.neonwatty.FoilIOS
             CFBundleURLSchemes:
               - foilios
+        UIApplicationShortcutItems:
+          - UIApplicationShortcutItemType: com.neonwatty.FoilIOS.start-mic-session
+            UIApplicationShortcutItemTitle: Start 5-Minute Mic
+            UIApplicationShortcutItemIconType: UIApplicationShortcutIconTypeAudio
         LSRequiresIPhoneOS: true
         UIRequiresFullScreen: true
         UILaunchScreen: {}
@@ -52,13 +64,21 @@ targets:
           - arm64
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
-        NSMicrophoneUsageDescription: Foil uses the microphone to capture dictation before sending text back to the keyboard.
+        UIBackgroundModes: [audio]
+        NSCameraUsageDescription: Foil uses the camera only to scan a pairing QR code on your Mac.
+        NSBonjourServices: ["_foil-dict._tcp"]
+        NSLocalNetworkUsageDescription: Foil connects to your paired Mac over Wi-Fi to transcribe dictation locally.
+        NSMicrophoneUsageDescription: Foil uses your mic for dictation. During a five-minute session the mic stays active in other apps. Audio between dictations is discarded.
   FoilKeyboard:
     type: app-extension
     platform: iOS
     sources:
       - path: FoilKeyboard
       - path: Shared
+      - path: FoilIOSApp/WiFiDictationWire.swift
+      - path: FoilIOSApp/MacDictationTransport.swift
+      - path: FoilIOSApp/MacConnection.swift
+      - path: FoilIOSApp/FoilCredentialStore.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.neonwatty.FoilIOS.Keyboard
@@ -73,6 +93,9 @@ targets:
       path: FoilKeyboard/Generated/Info.plist
       properties:
         CFBundleDisplayName: Foil Keyboard
+        NSMicrophoneUsageDescription: Tap the mic to dictate directly to your paired Mac.
+        NSLocalNetworkUsageDescription: Foil Keyboard sends your dictation to your paired Mac over Wi-Fi.
+        NSBonjourServices: ["_foil-dict._tcp"]
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSExtension:
@@ -88,10 +111,16 @@ targets:
     platform: iOS
     sources:
       - path: FoilIOSTests
+      - path: FoilKeyboard/TypingKeys.swift
+      - path: FoilKeyboard/KeyboardViewController.swift
+      - path: FoilKeyboard/KeyboardViewController+Layout.swift
+      - path: FoilKeyboard/KeyboardViewController+Direct.swift
+      - path: FoilKeyboard/KeyboardRecorder.swift
     dependencies:
       - target: FoilIOS
     settings:
       base:
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) KEYBOARD_TESTS"
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: com.neonwatty.FoilIOSTests
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Foil iOS.app/Foil iOS"

@@ -7,6 +7,9 @@ final class AudioCaptureController: NSObject, ObservableObject {
     @Published private(set) var lastRecordingURL: URL?
     @Published private(set) var recoveryMessage: String?
 
+    @Published private(set) var level: UInt8 = 0
+    private var metering: Task<Void, Never>?
+
     private let bridge = FoilKeyboardBridge()
     private var recorder: AVAudioRecorder?
 
@@ -30,13 +33,23 @@ final class AudioCaptureController: NSObject, ObservableObject {
             try session.setCategory(.record, mode: .measurement, options: [])
             try session.setActive(true)
 
-            let url = try makeRecordingURL()
+            let url = makeRecordingURL()
             let recorder = try AVAudioRecorder(url: url, settings: recordingSettings)
+            recorder.isMeteringEnabled = true
             recorder.prepareToRecord()
             guard recorder.record() else {
                 throw AudioCaptureError.recordingDidNotStart
             }
+            if let previous = lastRecordingURL { try? FileManager.default.removeItem(at: previous) }
             self.recorder = recorder
+            metering?.cancel()
+            metering = Task { [weak self, weak recorder] in
+                while let recorder, recorder.isRecording, self != nil, !Task.isCancelled {
+                    recorder.updateMeters()
+                    self?.level = MicLevel.value(decibels: recorder.averagePower(forChannel: 0))
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+            }
             lastRecordingURL = url
             status = "Recording"
             bridge.markListening()
@@ -51,6 +64,8 @@ final class AudioCaptureController: NSObject, ObservableObject {
 
     func stopRecording() {
         guard let recorder else { return }
+        metering?.cancel()
+        level = 0
         recorder.stop()
         self.recorder = nil
         status = "Recording saved"
@@ -68,6 +83,8 @@ final class AudioCaptureController: NSObject, ObservableObject {
 
     func cancelRecording() {
         let recordingURL = recorder?.url ?? lastRecordingURL
+        metering?.cancel()
+        level = 0
         recorder?.stop()
         recorder = nil
         if let recordingURL {
@@ -106,18 +123,9 @@ final class AudioCaptureController: NSObject, ObservableObject {
         ]
     }
 
-    private func makeRecordingURL() throws -> URL {
-        let directory = try FileManager.default.url(
-            for: .documentDirectory,
-            in: .userDomainMask,
-            appropriateFor: nil,
-            create: true
-        )
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let filename = "foil-ios-\(formatter.string(from: Date())).m4a"
-            .replacingOccurrences(of: ":", with: "-")
-        return directory.appendingPathComponent(filename)
+    private func makeRecordingURL() -> URL {
+        // Keep retries available for the current process without backing up audio.
+        FileManager.default.temporaryDirectory.appendingPathComponent("foil-mic-\(UUID()).m4a")
     }
 }
 

@@ -105,6 +105,7 @@ xcodebuild \
   -scheme WebDriverAgentRunner-nodebug \
   -destination 'id=00008030-001A0C980A33C02E' \
   -configuration Debug \
+  IPHONEOS_DEPLOYMENT_TARGET=17.0 \
   DEVELOPMENT_TEAM=B3A6AN2HA4 \
   CODE_SIGN_STYLE=Automatic \
   PRODUCT_BUNDLE_IDENTIFIER=com.neonwatty.WebDriverAgentRunner \
@@ -339,3 +340,192 @@ Every physical automation receipt should include:
 - App Group state after insertion/reset;
 - cleanup command and confirmation;
 - `git diff --check` and secret/private-string scan results.
+
+## Phase 2G audible dictation matrix
+
+Use the connected iPhone-preview in portrait (414 × 896 points) with a paired
+Mac on private Wi-Fi, sharing enabled, local Whisper running, and Foil Keyboard
+already authorized for direct dictation. Keep the phone beside the audible Mac
+speaker in a quiet room. The command plays synthetic speech and briefly opens
+the phone microphone. Nearby speech could be captured. Leave the phone alone
+while it runs. Close existing editors first. Use the Reminders home screen and
+a Notes screen with the New note button visible. Use English UI labels.
+
+Start the physical WDA runner above and forward its port over USB in a separate
+terminal if needed. Set `IPHONE_UDID` to the connected test phone’s UDID.
+The matrix expects WDA on localhost.
+
+```bash
+iproxy -u "$IPHONE_UDID" 8100:8100
+```
+
+Run the offline checks or the full physical pass from the iOS repo root.
+
+```bash
+python3 -B scripts/test_ios_dictation_matrix.py
+results=$(mktemp -d)
+scripts/ios-dictation-matrix.py --hosts safari reminders notes --output "$results/run.json"
+```
+
+The default host is Safari alone. Use `--cases slow technical` to shorten its
+sequence and `--native-case train` to repeat one phrase in both native editors.
+Each run requires a new output path. The runner checks strict preflight, lock
+state and audio output. It never changes system volume. Stop the USB forward
+and WDA when finished. No Mac UI automation is involved.
+
+- Safari opens one temporary tab served on the Mac's private en0 address.
+  The static page has no form submission. It counts input events and lengths
+  for single-line, multiline and password inputs. The password check only
+  focuses the field and verifies Foil is absent and no text was entered.
+- Reminders and Notes create new drafts. The runner rechecks the field before
+  clearing, verifies it is empty and dismisses it. A changed or unexpected
+  draft stops the run. Inspect the test draft or tab manually after a block
+  before rerunning. Notes and Reminders may sync edits under the phone's
+  existing account settings. Use test accounts for sensitive environments.
+- Each spoken trial taps once, waits for Listening, plays a temporary AIFF
+  through the Mac speaker, then taps again in Manual or waits for automatic
+  completion. For noise trials select **Short (2s)** so the pause can finish
+  within the five-second noise tail. A pass needs
+  matching words in order (ignoring punctuation, case and defined numeric
+  variants), a fresh completed insertion receipt, matching length, cleared
+  App Group state, and one Wi-Fi and one loopback Whisper transfer in the
+  insertion window. Safari additionally requires one input event and unchanged
+  neighboring fields. Native editors expose the final value, not event counts.
+- Transfer counts come from local Foil connection logs between observing
+  Listening and observing Ready on the Mac. These windows must be disjoint.
+  The phone's insertion timestamp must fall within the window with a half
+  second of tolerance for clock skew. A duplicate transfer fails the trial.
+  Keep clocks synchronized and avoid concurrent transcription. Missing logs,
+  ambiguous transfers and stale receipts cannot pass. Timing includes playback
+  padding and device clock skew. It is not a calibrated latency measurement.
+- Exit status is nonzero on mismatch, failed cleanup or missing evidence.
+  Receipts omit audio, field contents, device IDs and network addresses.
+  Keep raw automation logs private. Do not use personal Messages threads.
+
+### Phase 2G physical evidence
+
+[Sanitized receipts](evidence/keyboard-mic/phase-2g.json) cover development
+trials followed by five command runs in order. The last command was
+`--hosts notes safari reminders --cases list --native-case list`. All three
+matched the same phrase, returned to idle, had one transfer of each kind,
+and verified cleanup. Safari recorded one input event. The password field
+excluded Foil in all three recorded checks.
+
+Across 19 recorded speech trials, 16 matched the words. Two early matching
+Safari trials lacked a fresh persisted receipt, leaving 14 fully corroborated
+insertions. A separate early Reminders probe lost the field reference before
+scoring and is excluded. Three Reminders trials returned different words
+despite matching receipt lengths and transfer counts. A short speaker lead-in
+preceded the final successful comparison. This sample cannot establish the
+cause of the recognition misses or an accuracy rate for real users.
+
+The blocked runs preserve the initial Safari startup race, a mismatched
+draft left untouched by the runner, and two Notes navigation issues. The
+test fields were subsequently cleared or verified empty and dismissed.
+The final pass exercised the updated waits, element lookup and cleanup.
+Messages needs a dedicated test thread. Mail was unavailable on this device.
+
+### Repetition, interruption and automatic stopping
+
+Use the same physical setup and one temporary Safari tab per command. Run
+these commands sequentially. The noise option requires ffmpeg. The clean
+sequence uses adjacent identical inputs to expose stale or duplicated edits.
+
+```bash
+results=$(mktemp -d)
+python3 -B scripts/ios-dictation-matrix.py --output "$results/repeat.json" \
+  --cases train train train train list list list list short number fast long
+python3 -B scripts/ios-dictation-matrix.py --output "$results/noise.json" \
+  --cases train train train short fast long --noise 20 10 5
+python3 -B scripts/ios-dictation-matrix.py --output "$results/retest.json" \
+  --interrupt discard dismiss home --recovery-case list-slow --cases train --noise 5
+```
+
+- Each interruption starts the actual keyboard microphone and stops during
+  a long synthetic phrase. The harness uses Discard, dismisses the keyboard,
+  or presses Home and reactivates Safari. Each requires zero field edits,
+  unchanged idle storage, no matching transfers in the observation window,
+  and a fresh dictation immediately afterward. This checks app and keyboard
+  recovery without changing network settings. It does not simulate a call.
+- With interruptions alone, ordinary Safari trials are skipped. Adding
+  `--noise` runs the specified noise trials after the recovery pairs.
+- Noise is seeded pink noise at the requested digital speech-to-noise ratio
+  over the synthesized file, followed by five seconds of the same noise.
+  The mix never increases the original file's peak. The ratio at the phone
+  depends on speaker, microphone and room. The timing check requires insertion
+  before noise playback ends. This measures the full path including Whisper
+  and clock skew. It cannot isolate microphone stop time.
+- Treat a word mismatch separately from input event count, receipt freshness,
+  transfer count, and pause timing. Inspect the individual rows even when the
+  overall exit status is nonzero.
+
+### Larger reliability run on iPhone-preview
+
+[Sanitized results](evidence/keyboard-mic/reliability.json) include six
+sequential runs with the local Mac, including three blocked attempts.
+Safari's disposable inputs recorded 23 single insertions across builds 29
+and 30. Each had exactly one matching Wi-Fi and local Whisper transfer and a
+fresh idle receipt. Seventeen matched the expected words. Four repetitions
+of the notebook phrase at 175 words per minute and two noisy trials differed.
+A separate digital control using the bundled runtime with Medium English
+matched the notebook phrase at 135, 150 and 175 words per minute. This does
+not identify where the acoustic recognition errors originated.
+
+On build 29 the high-noise train test inserted about 9.4 seconds after
+speech playback. Build 30 added a steady-background pause check after
+stronger audio frames. Its one paired retest inserted in about 1.2 seconds
+while noise continued. The recorder test also reproduces the old failure
+without hardware. More devices and human speech are needed to characterize
+premature stops.
+
+All four scored interruptions (Discard, two dismissals and Home) had zero
+edits and no matching transfers. The next four dictations all inserted
+once and matched. The three password checks excluded Foil. The harness now
+waits for the direct mic, refocuses only a verified empty fixture, and
+allows for WDA's extended idle wait after app activation. Earlier blocks
+remain visible in the receipts. The first Home timeout was unscored.
+The network stayed connected. No network-loss recovery, incoming calls,
+or Mac UI tests were run.
+
+## Phase 2I Release sessions
+
+Install the signed Release app with the production bundle and App Group. Run
+`scripts/check-keyboard-release.sh "/path/to/Foil iOS.app"` first. Use a fresh
+QR invitation, compare the numbers, approve on Mac and finish keyboard setup.
+For a second pairing, keep the original approval until the new one works.
+
+Start WDA and the USB forward as above. Hold the iPhone app icon and choose
+**Start 5-Minute Mic**. Wait for **Keyboard ready**. A regular launch with no
+live session should leave the mic off. Run the following from the iOS repo.
+
+```bash
+results=$(mktemp -d)
+python3 -B scripts/ios-dictation-matrix.py --session --discard-only \
+  --hosts safari reminders notes --output "$results/discard.json"
+```
+
+The silent check briefly starts the live iPhone microphone in each blank field
+and immediately taps Discard. Use a quiet room. The app’s normal pause detector
+remains active. The test requires a fresh Mac session, a new discarded request,
+an unchanged blank field, readiness to retry and zero matching Mac audio
+transfers. It also checks keyboard exclusion in Safari’s password field.
+If an existing note is open, the ordinary Notes check stops. With Notes on
+the visible Home Screen page, use `--hosts notes --notes-from-icon` with
+`--session --discard-only` to create a fresh note via its quick action.
+
+For an authorized audible pass, start a new session and run the same command
+without `--discard-only`, adding `--cases train list` for a shorter Safari run.
+In session mode two or more phrases exercise both kinds of Safari field.
+When device automation runs slowly, split the work across sessions. For example,
+
+```bash
+python3 -B scripts/ios-dictation-matrix.py --session --hosts notes reminders \
+  --native-case list-slow --output "$results/native.json"
+python3 -B scripts/ios-dictation-matrix.py --session --hosts safari \
+  --cases train short number slow --output "$results/safari.json"
+```
+
+This requires audible Mac speakers and sends stopped clips to the paired Mac.
+Apply the same insertion, cleanup and local traffic checks as phase 2G.
+End the session in Foil after testing or check that the session expires after
+five minutes. Close WDA and the USB forward.

@@ -1,0 +1,145 @@
+{
+  "date": "2026-12-21",
+  "version": "0.1.0",
+  "build": 37,
+  "distribution": "internal TestFlight",
+  "installedFromBuild": 36,
+  "internalState": "IN_BETA_TESTING",
+  "testerState": "INSTALLED",
+  "nonExemptEncryption": false,
+  "session": "paired Mac over Wi-Fi",
+  "source": "synthetic Mac speaker",
+  "safariSecureKeyboardAbsent": true,
+  "results": [
+    {
+      "playback": "original",
+      "stop": "automatic",
+      "host": "safari-line",
+      "case": "train",
+      "wordMatch": true,
+      "copies": 1,
+      "macTransfers": 1,
+      "whisperTransfers": 1,
+      "inputEvents": 1,
+      "idle": true,
+      "cleaned": true
+    },
+    {
+      "host": "safari-paragraph",
+      "case": "short",
+      "playback": "original",
+      "stop": "timeout",
+      "discarded": true
+    },
+    {
+      "host": "notes",
+      "case": "train",
+      "playback": "original",
+      "stop": "timeout",
+      "discarded": true
+    },
+    {
+      "host": "reminders",
+      "case": "list-slow",
+      "playback": "original",
+      "stop": "timeout",
+      "discarded": true
+    },
+    {
+      "playback": "original",
+      "stop": "tap",
+      "host": "safari-line",
+      "case": "train",
+      "wordMatch": true,
+      "copies": 1,
+      "macTransfers": 1,
+      "whisperTransfers": 1,
+      "inputEvents": 1,
+      "idle": true
+    },
+    {
+      "playback": "original",
+      "stop": "tap",
+      "host": "notes",
+      "case": "train",
+      "wordMatch": true,
+      "copies": 1,
+      "macTransfers": 1,
+      "whisperTransfers": 1,
+      "idle": true,
+      "cleaned": true
+    },
+    {
+      "playback": "original",
+      "stop": "tap",
+      "host": "reminders",
+      "case": "train",
+      "wordMatch": true,
+      "copies": 1,
+      "macTransfers": 1,
+      "whisperTransfers": 1,
+      "idle": true,
+      "cleaned": true
+    },
+    {
+      "playback": "compressed",
+      "stop": "automatic",
+      "host": "safari-line",
+      "case": "train",
+      "wordMatch": true,
+      "copies": 1,
+      "macTransfers": 1,
+      "whisperTransfers": 1,
+      "inputEvents": 1,
+      "idle": true,
+      "cleaned": true
+    },
+    {
+      "playback": "compressed",
+      "stop": "automatic",
+      "host": "safari-paragraph",
+      "case": "short",
+      "wordMatch": true,
+      "copies": 1,
+      "macTransfers": 1,
+      "whisperTransfers": 1,
+      "inputEvents": 1,
+      "idle": true,
+      "cleaned": true
+    },
+    {
+      "playback": "compressed",
+      "stop": "automatic",
+      "host": "notes",
+      "case": "train",
+      "wordMatch": true,
+      "copies": 1,
+      "macTransfers": 1,
+      "whisperTransfers": 1,
+      "idle": true,
+      "cleaned": true
+    },
+    {
+      "playback": "compressed",
+      "stop": "automatic",
+      "host": "reminders",
+      "case": "train",
+      "wordMatch": true,
+      "copies": 1,
+      "macTransfers": 1,
+      "whisperTransfers": 1,
+      "idle": true,
+      "cleaned": true
+    }
+  ],
+  "separateOfflineComparison": {
+    "phrases": 9,
+    "levels": 10,
+    "bufferSizes": 2,
+    "trials": 180,
+    "build37Stops": 118,
+    "localSourceStops": 123,
+    "lostStops": 0,
+    "earlyStops": 0
+  }
+}

@@ -1,183 +1,190 @@
+import Combine
 import AVFoundation
 import SwiftUI
 
 struct ContentView: View {
-    private let bridge = FoilKeyboardBridge()
+    let bridge = FoilKeyboardBridge()
 
-    @StateObject private var audioCapture = AudioCaptureController()
-    @StateObject private var transcription = TranscriptionController()
-    @State private var snapshot = FoilKeyboardSnapshot.initial
+    @StateObject var audioCapture = AudioCaptureController()
+    @StateObject var transcription = TranscriptionController()
+    @State var snapshot = FoilKeyboardSnapshot.initial
     @State private var storageReport = FoilKeyboardStorageReport.initial
-    @State private var keyboardHealth = FoilKeyboardHealthReport.initial
-    @State private var secureEntry = ""
-    @State private var providerKeyEntry = ""
-    @State private var providerCredentialMessage = ""
-    @State private var showDiagnostics = false
+    @State var keyboardHealth = FoilKeyboardHealthReport.initial
+    @State var secureEntry = ""
+    @State var providerKeyEntry = ""
+    @State var providerCredentialMessage = ""
+    @State var showDiagnostics = false
     @State private var lastHandledCommandID: String?
-    @AppStorage("foil.onboarding.selectedRoute.v1") private var selectedRouteID = FoilDictationLoopPresenter.defaultBetaRouteID
+    @AppStorage("foil.onboarding.selectedRoute.v1") var selectedRouteID = FoilDictationLoopPresenter.defaultBetaRouteID
     private let refreshTimer = Timer.publish(every: 0.75, on: .main, in: .common).autoconnect()
+
+    @Environment(\.scenePhase) private var scenePhase
+    @State var microphone = FoilContentPresentationSupport.microphoneSetupState
+    @State var session = KeyboardMicSession()
+    @State var showingTools = false
+    @State private var externalStart = false
+    @State var pendingGroqClip: URL?
+    @State var showingSession = false
+    @AppStorage("foil.keyboard.preferSessions") var preferSessions = false
+
+    private var showsMacHome: Bool {
+        guard selectedRouteID == FoilDictationLoopPresenter.macRouteID else { return false }
+        #if DEBUG
+        return session.status == nil && !session.starting && (!showingSession || transcription.mac == nil)
+        #else
+        return true
+        #endif
+    }
+
+    // Only the visible, idle app runs periodic health checks. An armed keyboard
+    // session reconnects on the next user request without any audio replay.
+    private var shouldCheckMac: Bool {
+        scenePhase == .active && transcription.useMac && transcription.mac != nil &&
+            SessionShortcut.shared.pending == nil && !showingTools && !session.starting && session.status == nil &&
+            transcription.status != "Transcribing" && !audioCapture.isRecording
+    }
+
+    private var showingHandoff: Bool {
+        externalStart && (session.starting || session.status != nil || SessionShortcut.shared.pending?.keyboard != nil)
+    }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Foil iOS")
-                            .font(.title.weight(.semibold))
-                    }
-
-                    primaryFlowSections
-
-                    if let handoffGuidance {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("Handoff")
-                                .font(.headline)
-                            FoilStatusRow(handoffGuidance, systemImage: "arrow.left.arrow.right")
-                                .font(.callout)
-                        }
-                    }
-
-                    if let recoveryMessage {
-                        FoilRecoverySection(
-                            message: recoveryMessage,
-                            showsProviderKeyRecovery: transcription.providerRecoveryRequiresKeyUpdate,
-                            keyboardRecoverySteps: keyboardHealthPresentation.recoverySteps,
-                            canRetryTranscription: canRetryTranscription,
-                            retryTranscription: {
-                                Task { await transcription.transcribeLatestRecording(audioCapture.lastRecordingURL) }
-                            },
-                            resetSharedState: {
-                                bridge.reset()
-                                refresh()
-                            },
-                            providerCredentialEditor: {
-                                providerCredentialEditor
+            GeometryReader { geometry in
+                ScrollView {
+                    if showingHandoff {
+                        KeyboardHandoffView(session: session)
+                            .frame(minHeight: geometry.size.height)
+                    } else if transcription.macRetryURL != nil {
+                        VStack(spacing: 16) {
+                            Text("Unsent dictation").font(.title2.bold())
+                            Text("Your clip stays on this iPhone until you retry, discard it or close Foil.")
+                            if !transcription.retryMatchesMac {
+                                Text("This clip can only go to the original paired Mac. Check your destination in Setup & tools.")
+                            } else if transcription.verifiedMac != nil {
+                                Label("Mac connected. Tap Retry to send this clip.", systemImage: "checkmark.circle")
+                            } else {
+                                Label("Waiting for your Mac on Wi-Fi", systemImage: "wifi")
                             }
-                        )
-                    }
-
-                    FoilAdvancedSupportDisclosure(
-                        isExpanded: $showDiagnostics,
-                        secureEntry: $secureEntry,
-                        storageReportSummary: storageReportSummary,
-                        transcriptReviewVisible: transcriptReviewPresentation != nil,
-                        lastRecordingName: audioCapture.lastRecordingURL?.lastPathComponent,
-                        markListening: {
-                            bridge.markListening()
-                            refresh()
-                        },
-                        completeFakeTranscript: {
-                            bridge.completeFakeTranscript()
-                            refresh()
-                        },
-                        resetSharedState: {
-                            bridge.reset()
-                            refresh()
+                            Button("Retry on Mac") { Task { await transcription.retryMac() } }
+                                .buttonStyle(.borderedProminent)
+                                .disabled(!transcription.canRetryOnMac)
+                            Button("Discard clip", role: .destructive) { transcription.discardRetry() }
+                                .disabled(transcription.status == "Transcribing")
+                            if transcription.status == "Transcribing" { ProgressView("Transcribing…") }
                         }
-                    )
-
-                    Spacer(minLength: 0)
+                        .multilineTextAlignment(.center).padding().frame(minHeight: geometry.size.height)
+                    } else if showsMacHome {
+                        MacSetupView(
+                            provider: transcription, session: session, microphone: $microphone,
+                            health: keyboardHealth, receipt: storageReport,
+                            pending: snapshot.insertableTranscript() != nil,
+                            busy: audioCapture.isRecording || (session.status == nil && transcription.status == "Transcribing"),
+                            preferSessions: $preferSessions
+                        )
+                    } else {
+                        sessionView(height: geometry.size.height)
+                    }
                 }
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .topLeading)
             }
             .navigationTitle("Foil")
-            .onAppear(perform: refresh)
-            .onReceive(refreshTimer) { _ in refresh() }
-            .onOpenURL(perform: handleOpenURL)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(showingHandoff ? .hidden : .visible, for: .navigationBar)
+            .toolbar {
+                if showingSession && transcription.useMac && session.status == nil && !session.starting {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Back", systemImage: "chevron.left") { showingSession = false }
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Setup & tools", systemImage: "slider.horizontal.3") { showingTools = true }
+                        .labelStyle(.titleAndIcon)
+                        .disabled(session.status != nil || session.starting || transcription.status == "Transcribing")
+                }
+            }
+            .sheet(isPresented: $showingTools, onDismiss: refresh) { tools }
         }
-        .onAppear(perform: handlePendingCommand)
-        .onReceive(refreshTimer) { _ in handlePendingCommand() }
-    }
-
-    @ViewBuilder
-    private var primaryFlowSections: some View {
-        if shouldPrioritizeSetup {
-            routeFirstOnboardingPanel
-            dictationConsole
-            if let transcriptReviewPresentation {
-                transcriptReviewPanel(transcriptReviewPresentation)
-            }
-        } else {
-            dictationConsole
-            if let transcriptReviewPresentation {
-                transcriptReviewPanel(transcriptReviewPresentation)
-            }
-            routeFirstOnboardingPanel
+        .onChange(of: selectedRouteID, initial: true) { _, route in
+            showingSession = false
+            transcription.useMac = route == FoilDictationLoopPresenter.macRouteID
         }
-    }
-
-    private var dictationConsole: some View {
-        FoilDictationConsoleView(
-            stage: dictationStage,
-            snapshotMessage: snapshot.message,
-            audioStatus: audioCapture.status,
-            transcriptionStatus: transcription.status,
-            isRecording: audioCapture.isRecording,
-            hasSavedRecording: audioCapture.lastRecordingURL != nil,
-            performPrimary: performPrimary,
-            performSecondary: performSecondary,
-            startRecording: {
-                Task { await audioCapture.startRecording() }
-            },
-            stopRecording: {
-                audioCapture.stopRecording()
+        .task(id: shouldCheckMac) {
+            guard shouldCheckMac else { return }
+            await transcription.monitorMac()
+        }
+        .onChange(of: session.status?.session) { previous, current in
+            if current == nil { externalStart = false }
+            if previous != nil && current == nil && transcription.directEnabled { showingSession = false }
+        }
+        .onChange(of: transcription.mac) { _, _ in
+            showingSession = false
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { _ in
+            session.end("Audio interrupted. Tap to restart.")
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.mediaServicesWereResetNotification)) { _ in
+            session.end("Audio reset. Tap to restart.")
+        }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .active {
                 refresh()
-            },
-            cancelRecording: {
-                audioCapture.cancelRecording()
-                refresh()
-            },
-            transcribeLatest: {
-                Task { await transcription.transcribeLatestRecording(audioCapture.lastRecordingURL) }
+                acceptKeyboardRequest(url: nil)
+            } else if phase == .background {
+                SessionShortcut.shared.cancel()
             }
-        )
-    }
-
-    private func transcriptReviewPanel(_ presentation: FoilTranscriptReviewPresentation) -> some View {
-        FoilTranscriptReviewPanel(
-            presentation: presentation,
-            canRetry: presentation.canRetryRecording && !audioCapture.isRecording,
-            retry: retryRecordingFromTranscriptReview,
-            reset: {
-                bridge.reset()
-                refresh()
+        }
+        .task(id: scenePhase == .active ? SessionShortcut.shared.pending?.id : nil) {
+            guard scenePhase == .active, let request = SessionShortcut.shared.pending else { return }
+            await activateShortcut(request)
+        }
+        .onAppear(perform: refresh)
+        .onReceive(refreshTimer) { _ in
+            refresh()
+            // Also handle a tap in Foil's own practice field without an app switch.
+            if scenePhase == .active { acceptKeyboardRequest(url: nil, external: false) }
+            if session.status == nil && !session.starting && transcription.macRetryURL == nil {
+                #if DEBUG
+                handlePendingCommand()
+                #endif
             }
-        )
-    }
-
-    private var providerCredentialEditor: some View {
-        FoilProviderCredentialEditor(
-            providerKeyEntry: $providerKeyEntry,
-            message: providerCredentialMessage,
-            hasConfiguredAPIKey: transcription.hasConfiguredAPIKey,
-            save: saveProviderKey,
-            clear: clearProviderKey
-        )
-    }
-
-    private var routeFirstOnboardingPanel: some View {
-        FoilRouteFirstOnboardingPanel(
-            selectedRouteID: $selectedRouteID,
-            setupReadiness: setupReadiness,
-            onboardingReadiness: onboardingReadiness,
-            microphonePermissionSummary: microphonePermissionSummary,
-            providerCredentialSummary: transcription.credentialSummary,
-            hasConfiguredAPIKey: transcription.hasConfiguredAPIKey,
-            keyboardFullAccessEnabled: keyboardHealth.fullAccessState == .enabled,
-            keyboardHealthSummary: keyboardHealthSummary,
-            storageHealthSummary: storageHealthSummary,
-            resetSharedState: {
-                bridge.reset()
-                refresh()
-            },
-            providerCredentialEditor: {
-                providerCredentialEditor
+        }
+        #if DEBUG || FOIL_LOCAL_HANDOFF
+        .onOpenURL { url in
+            if url.scheme == FoilIOSConstants.appURLScheme, url.host == "keyboard-session" {
+                acceptKeyboardRequest(url: url)
+                return
             }
-        )
+            #if DEBUG
+            guard session.status == nil && !session.starting && transcription.macRetryURL == nil else { return }
+            showingTools = true
+            handleOpenURL(url)
+            #endif
+        }
+        #endif
     }
 
-    private func refresh() {
+    private func acceptKeyboardRequest(url: URL?, external: Bool = true) {
+        guard let request = KeyboardMicChannel().takeSessionRequest(url: url),
+              session.status == nil, !session.starting, transcription.macRetryURL == nil,
+              !audioCapture.isRecording, transcription.status != "Transcribing" else { return }
+        showingTools = false
+        externalStart = external
+        SessionShortcut.shared.accept(request)
+    }
+
+    private func sessionView(height: CGFloat) -> some View {
+        KeyboardMicView(
+            session: session,
+            microphone: $microphone,
+            provider: transcription.useMac || (selectedRouteID == FoilDictationLoopPresenter.iPhoneAPIKeyRouteID && transcription.hasConfiguredAPIKey) ? transcription : nil,
+            blocked: audioCapture.isRecording || transcription.status == "Transcribing" || snapshot.insertableTranscript() != nil
+        )
+        .frame(minHeight: height)
+    }
+
+    func refresh() {
+        let permission = FoilContentPresentationSupport.microphoneSetupState
+        if microphone != permission { microphone = permission }
         snapshot = bridge.load()
         storageReport = bridge.storageReport()
         keyboardHealth = bridge.keyboardHealthReport()
@@ -193,37 +200,17 @@ struct ContentView: View {
         )
     }
 
-    private func retryRecordingFromTranscriptReview() {
+    func retryRecordingFromTranscriptReview() {
         bridge.reset()
         refresh()
         Task { await audioCapture.startRecording() }
     }
 
-    private func saveProviderKey() {
-        do {
-            try transcription.saveGroqAPIKey(providerKeyEntry)
-            providerKeyEntry = ""
-            providerCredentialMessage = "Groq key saved. Provider will verify on the next transcription."
-        } catch {
-            providerCredentialMessage = error.localizedDescription
-        }
-    }
-
-    private func clearProviderKey() {
-        do {
-            try transcription.clearGroqAPIKey()
-            providerKeyEntry = ""
-            providerCredentialMessage = "Groq key cleared"
-        } catch {
-            providerCredentialMessage = error.localizedDescription
-        }
-    }
-
-    private var storageReportSummary: String {
+    var storageReportSummary: String {
         FoilContentPresentationSupport.storageReportSummary(storageReport)
     }
 
-    private var recoveryMessage: String? {
+    var recoveryMessage: String? {
         FoilContentPresentationSupport.recoveryMessage(
             keyboardFullAccessState: keyboardHealth.fullAccessState,
             keyboardHealthPresentation: keyboardHealthPresentation,
@@ -234,34 +221,22 @@ struct ContentView: View {
         )
     }
 
-    private var handoffGuidance: String? {
+    var handoffGuidance: String? {
         FoilContentPresentationSupport.handoffGuidance(for: snapshot.phase)
     }
 
-    private var canRetryTranscription: Bool {
+    var canRetryTranscription: Bool {
         transcription.recoveryMessage != nil &&
             !transcription.providerRecoveryRequiresKeyUpdate &&
             audioCapture.lastRecordingURL != nil &&
             !audioCapture.isRecording
     }
 
-    private var microphonePermissionSummary: String {
-        FoilContentPresentationSupport.microphonePermissionSummary
-    }
-
-    private var microphoneAllowed: Bool {
-        AVAudioApplication.shared.recordPermission == .granted
-    }
-
-    private var microphoneSetupState: FoilMicrophoneSetupState {
-        FoilContentPresentationSupport.microphoneSetupState
-    }
-
-    private var keyboardHealthSummary: String {
+    var keyboardHealthSummary: String {
         keyboardHealthPresentation.detail
     }
 
-    private var keyboardHealthPresentation: FoilKeyboardHealthPresentation {
+    var keyboardHealthPresentation: FoilKeyboardHealthPresentation {
         FoilDictationLoopPresenter.keyboardHealthPresentation(report: keyboardHealth)
     }
 
@@ -272,31 +247,31 @@ struct ContentView: View {
         )
     }
 
-    private var setupReadiness: FoilSetupReadinessPresentation {
+    var setupReadiness: FoilSetupReadinessPresentation {
         FoilDictationLoopPresenter.setupReadinessPresentation(
             hasProviderKey: transcription.hasConfiguredAPIKey,
-            microphoneState: microphoneSetupState,
+            microphoneState: microphone,
             keyboardHealth: keyboardHealth,
             snapshot: snapshot
         )
     }
 
-    private var storageHealthSummary: String {
+    var storageHealthSummary: String {
         storageHealthPresentation.detail
     }
 
-    private var onboardingReadiness: FoilOnboardingReadinessPresentation {
+    var onboardingReadiness: FoilOnboardingReadinessPresentation {
         FoilDictationLoopPresenter.onboardingReadinessPresentation(
             selectedRouteID: selectedRouteID,
             hasConfiguredAPIKey: transcription.hasConfiguredAPIKey,
-            microphoneAllowed: microphoneAllowed,
+            microphoneAllowed: microphone == .allowed,
             keyboardHealth: keyboardHealth,
             storageReport: storageReport,
             snapshot: snapshot
         )
     }
 
-    private var dictationStage: FoilAppLoopPresentation {
+    var dictationStage: FoilAppLoopPresentation {
         FoilDictationLoopPresenter.appPresentation(
             snapshot: snapshot,
             isRecording: audioCapture.isRecording,
@@ -307,7 +282,7 @@ struct ContentView: View {
         )
     }
 
-    private var shouldPrioritizeSetup: Bool {
+    var shouldPrioritizeSetup: Bool {
         FoilDictationLoopPresenter.shouldPrioritizeSetup(
             onboardingReadiness: onboardingReadiness,
             snapshot: snapshot,
@@ -317,7 +292,7 @@ struct ContentView: View {
         )
     }
 
-    private var transcriptReviewPresentation: FoilTranscriptReviewPresentation? {
+    var transcriptReviewPresentation: FoilTranscriptReviewPresentation? {
         FoilDictationLoopPresenter.transcriptReviewPresentation(
             snapshot: snapshot,
             hasSavedRecording: audioCapture.lastRecordingURL != nil
@@ -334,17 +309,17 @@ struct ContentView: View {
         )
     }
 
-    private func performPrimary(_ action: FoilAppPrimaryAction) {
+    func performPrimary(_ action: FoilAppPrimaryAction) {
         FoilContentCommandRouter.perform(
             action,
             bridge: bridge,
             audioCapture: audioCapture,
-            transcription: transcription,
+            requestTranscription: requestGroqTranscription,
             refresh: refresh
         )
     }
 
-    private func performSecondary(_ action: FoilAppSecondaryAction) {
+    func performSecondary(_ action: FoilAppSecondaryAction) {
         FoilContentCommandRouter.perform(action, audioCapture: audioCapture, refresh: refresh)
     }
 }

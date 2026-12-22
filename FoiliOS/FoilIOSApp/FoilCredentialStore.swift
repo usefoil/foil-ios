@@ -10,10 +10,24 @@ protocol FoilCredentialProviding {
 struct FoilCredentialStore: FoilCredentialProviding {
     static let shared = FoilCredentialStore()
 
-    private let service = "com.neonwatty.FoilIOS.groq"
-    private let account = "groq-api-key"
+    private let item = FoilKeychainItem(service: "com.neonwatty.FoilIOS.groq", account: "groq-api-key")
 
-    func loadGroqAPIKey() -> String? {
+    func loadGroqAPIKey() -> String? { item.load() }
+    func saveGroqAPIKey(_ value: String) throws { try item.save(value) }
+    func clearGroqAPIKey() throws { try item.clear() }
+}
+
+struct FoilKeychainItem {
+    let service: String
+    let account: String
+    var accessGroup: String? = nil
+
+    static let keyboardMac = FoilKeychainItem(
+        service: "com.neonwatty.FoilIOS.keyboard.wifi", account: "direct-v1",
+        accessGroup: FoilIOSConstants.appGroupIdentifier
+    )
+
+    func load() -> String? {
         var query = baseQuery()
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -28,7 +42,7 @@ struct FoilCredentialStore: FoilCredentialProviding {
         return nonEmpty(value)
     }
 
-    func saveGroqAPIKey(_ value: String) throws {
+    func save(_ value: String) throws {
         guard let apiKey = nonEmpty(value),
               let data = apiKey.data(using: .utf8) else {
             throw FoilCredentialStoreError.emptyCredential
@@ -37,7 +51,8 @@ struct FoilCredentialStore: FoilCredentialProviding {
         let query = baseQuery()
         let attributes: [String: Any] = [
             kSecValueData as String: data,
-            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            kSecAttrAccessible as String: accessGroup == nil
+                ? kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly : kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         ]
 
         let updateStatus = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
@@ -56,7 +71,7 @@ struct FoilCredentialStore: FoilCredentialProviding {
         }
     }
 
-    func clearGroqAPIKey() throws {
+    func clear() throws {
         let status = SecItemDelete(baseQuery() as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else {
             throw FoilCredentialStoreError.keychainStatus(status)
@@ -64,11 +79,13 @@ struct FoilCredentialStore: FoilCredentialProviding {
     }
 
     private func baseQuery() -> [String: Any] {
-        [
+        var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account
         ]
+        query[kSecAttrAccessGroup as String] = accessGroup
+        return query
     }
 
     private func nonEmpty(_ value: String?) -> String? {

@@ -1,0 +1,91 @@
+{
+  "build": "36",
+  "mode": "silent-discard",
+  "freshOpticalQR": true,
+  "homeScreenShortcut": {
+    "cold": true,
+    "warm": true
+  },
+  "speechRecognitionTested": false,
+  "firstNotesAttempt": "close_existing_editor_first",
+  "notesRecovery": "New Note quick action, then repeated through the harness",
+  "checks": [
+    {
+      "case": "silent-discard",
+      "host": "safari-line",
+      "passed": true,
+      "listening": true,
+      "discarded": true,
+      "unchangedField": true,
+      "readyAfter": true,
+      "macTransfers": 0,
+      "whisperTransfers": 0,
+      "observationMs": 6481
+    },
+    {
+      "case": "silent-discard",
+      "host": "safari-paragraph",
+      "passed": true,
+      "listening": true,
+      "discarded": true,
+      "unchangedField": true,
+      "readyAfter": true,
+      "macTransfers": 0,
+      "whisperTransfers": 0,
+      "observationMs": 6516
+    },
+    {
+      "host": "safari-password",
+      "case": "secure",
+      "keyboardAbsent": true,
+      "passed": true
+    },
+    {
+      "case": "silent-discard",
+      "host": "reminders",
+      "passed": true,
+      "listening": true,
+      "discarded": true,
+      "unchangedField": true,
+      "readyAfter": true,
+      "cleaned": true,
+      "macTransfers": 0,
+      "whisperTransfers": 0,
+      "observationMs": 6487
+    },
+    {
+      "case": "silent-discard",
+      "host": "notes",
+      "passed": true,
+      "listening": true,
+      "discarded": true,
+      "unchangedField": true,
+      "readyAfter": true,
+      "macTransfers": 0,
+      "whisperTransfers": 0,
+      "cleaned": true,
+      "observationMs": 5362
+    },
+    {
+      "case": "silent-discard",
+      "host": "notes",
+      "passed": true,
+      "listening": true,
+      "discarded": true,
+      "unchangedField": true,
+      "readyAfter": true,
+      "cleaned": true,
+      "macTransfers": 0,
+      "whisperTransfers": 0,
+      "observationMs": 4900
+    }
+  ],
+  "sessionExpiry": {
+    "appBackgrounded": true,
+    "secondsAfterDeadline": 2.52,
+    "commandFilePresent": false,
+    "statusFilePresent": false,
+    "normalForegroundMacConnected": true,
+    "normalForegroundSessionActive": false
+  }
+}

@@ -1,13 +1,22 @@
 # Foil iOS
 
-Foil iOS is the native iPhone companion prototype for Foil-style dictation. It
-contains a SwiftUI containing app plus a custom keyboard extension that hands
-off recording/transcription through shared App Group state and inserts the
-latest transcript into the focused host app.
+Foil iOS pairs with Foil on your Mac for local dictation. Tap the microphone
+in Foil Keyboard, speak, then tap again to finish. Your Mac transcribes the clip over Wi-Fi
+and the keyboard inserts the text into the focused field.
 
 This repository was split out of `mean-weasel/foil` so the iOS app can evolve
 independently from the macOS menu bar app, with separate TestFlight, signing,
 privacy, and physical-device automation workflows.
+
+## Keyboard dictation
+
+Manual is the default for both recording modes. Foil keeps any saved choice on
+this iPhone. For automatic stopping after 2, 5 or 10 seconds of quiet, go to
+**Setup & tools → Stop after pause**. Recording limits still apply.
+
+See [setup and review checks](docs/app-store-keyboard.md) for one-tap dictation
+and the optional five-minute session. The [prototype notes](docs/keyboard-mic-prototype.md)
+cover earlier experiments.
 
 ## Current Prototype
 
@@ -15,12 +24,12 @@ privacy, and physical-device automation workflows.
 - Custom keyboard extension: `com.neonwatty.FoilIOS.Keyboard`
 - App Group: `group.com.neonwatty.FoilIOS`
 - Project generator: XcodeGen via `FoiliOS/project.yml`
-- Current source version: `0.1.0 (13)`
+- [Internal TestFlight build 0.1.0 (45)](docs/testflight-45.md)
 
 The prototype supports:
 
-- recording audio in the containing app;
-- transcribing through the configured Groq-compatible provider;
+- recording with the visible keyboard mic or a session in the containing app;
+- transcribing on a paired Mac over Wi-Fi or through the optional Groq-compatible provider;
 - sharing transcript state with the keyboard extension;
 - inserting the transcript exactly once with `Insert latest`;
 - resetting stale shared state; and
@@ -55,9 +64,9 @@ documented in `docs/apple-agent-kit-physical-adopter.md`.
 Closed-beta feedback triage is documented in
 `docs/ios-beta-feedback-triage.md`.
 
-## Claim Boundary
+## Historical build 13 evidence
 
-The safe current released TestFlight claim is narrow: build `0.1.0 (13)` can
+The archived TestFlight evidence shows that build `0.1.0 (13)` can
 complete the route-first setup, record-in-Foil, return-to-keyboard, and
 Insert-latest loop on a physical iPhone for the sterile Safari normal-field
 fixture, and secure fields are expected to reject the custom keyboard. The

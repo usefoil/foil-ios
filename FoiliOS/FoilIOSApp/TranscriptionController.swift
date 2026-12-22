@@ -6,6 +6,22 @@ final class TranscriptionController: ObservableObject {
     @Published private(set) var recoveryMessage: String?
     @Published private(set) var providerRecoveryKind: FoilProviderRecoveryKind?
 
+    @Published var useMac = false {
+        didSet { if !useMac && directEnabled { setDirectEnabled(false) } }
+    }
+    @Published private(set) var directEnabled = false
+    @Published private(set) var directError: String?
+    private let keyboardStore: FoilKeychainItem
+    @Published private(set) var mac: WiFiPairing?
+    @Published private(set) var macRetryURL: URL?
+    private var retryDestination: WiFiPairing?
+    @Published private(set) var lastMacCheck: Date?
+    private let macStore: FoilKeychainItem
+    private let macJoin: @MainActor (WiFiInvitation, WiFiJoin) async throws -> WiFiPairing
+    private let transport: (WiFiPairing) -> any MacDictationTransport
+    @Published private(set) var verifiedMac: MacConnection?
+    @Published private(set) var checkingMac = false
+    @Published private(set) var connectionFailed = false
     private let bridge = FoilKeyboardBridge()
     private let client: any FoilTranscriptionProviding
     private let credentialStore: any FoilCredentialProviding
@@ -14,11 +30,43 @@ final class TranscriptionController: ObservableObject {
     init(
         client: any FoilTranscriptionProviding = FoilTranscriptionClient(),
         credentialStore: any FoilCredentialProviding = FoilCredentialStore.shared,
-        environment: [String: String] = ProcessInfo.processInfo.environment
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        macStore: FoilKeychainItem = .init(service: "com.neonwatty.FoilIOS.wifi", account: "pairing-v1"),
+        keyboardStore: FoilKeychainItem = .keyboardMac,
+        macJoin: @escaping @MainActor (WiFiInvitation, WiFiJoin) async throws -> WiFiPairing = {
+            try await WiFiPipe.join($0, request: $1)
+        },
+        macRequest: @escaping @MainActor (Data, WiFiPairing) async throws -> WiFiReply = {
+            try await WiFiPipe.request($0, pairing: $1)
+        }
     ) {
+        self.macJoin = macJoin
+        self.transport = { LocalMacTransport(mac: $0, request: macRequest) }
+        self.macStore = macStore
+        self.keyboardStore = keyboardStore
         self.client = client
         self.credentialStore = credentialStore
         self.environment = environment
+        if let saved = macStore.load() { mac = try? WiFiPairing(code: saved) }
+        if let saved = keyboardStore.load() {
+            directEnabled = mac?.code == saved
+            if !directEnabled { setDirectEnabled(false) }
+        }
+    }
+
+    func setDirectEnabled(_ enabled: Bool) {
+        do {
+            if enabled {
+                guard useMac, let mac else { return }
+                try keyboardStore.save(mac.code)
+            } else {
+                try keyboardStore.clear()
+            }
+            directEnabled = enabled
+            directError = nil
+        } catch {
+            directError = "Couldn’t update keyboard access. Unlock your iPhone and try again."
+        }
     }
 
     var hasConfiguredAPIKey: Bool {
@@ -45,11 +93,150 @@ final class TranscriptionController: ObservableObject {
         objectWillChange.send()
     }
 
-    func transcribeLatestRecording(_ recordingURL: URL?) async {
+    func pairMac(code: String, request: WiFiJoin) async throws {
+        let invitation = try WiFiInvitation(code: code)
+        let candidate = try await macJoin(invitation, request)
+        try Task.checkCancellation()
+        let connection = try await transport(candidate).check(identify: false)
+        try Task.checkCancellation()
+        if mac != candidate, directEnabled {
+            try keyboardStore.clear()
+            directEnabled = false
+        }
+        try macStore.save(candidate.code)
+        mac = candidate
+        verifiedMac = connection
+        lastMacCheck = Date()
+        connectionFailed = false
+    }
+
+    func monitorMac(sleep: (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) async {
+        while !Task.isCancelled && useMac && mac != nil {
+            if !checkingMac { try? await verifyMac() }
+            do {
+                try await sleep(.seconds(connectionFailed ? 5 : 30))
+            } catch { return }
+        }
+    }
+
+    func verifyMac(identify: Bool = false) async throws {
+        if identify && verifiedMac?.activityVersion != 1 { throw WiFiWireError.unavailable }
+        guard let mac else { throw WiFiWireError.invalidPairing }
+        guard !checkingMac else { throw WiFiWireError.unavailable }
+        checkingMac = true
+        defer { checkingMac = false }
+        do {
+            let connection = try await transport(mac).check(identify: identify)
+            if identify && connection.activityVersion != 1 { throw WiFiWireError.unavailable }
+            try Task.checkCancellation()
+            guard self.mac == mac else { throw WiFiWireError.invalidPairing }
+            if identify, let request = connection.identificationRequest {
+                DictationTrail().record(.identified, request)
+            }
+            verifiedMac = connection
+            lastMacCheck = Date()
+            connectionFailed = false
+        } catch {
+            if self.mac == mac, !Task.isCancelled {
+                verifiedMac = nil
+                connectionFailed = true
+            }
+            throw error
+        }
+    }
+
+    func forgetMac() throws {
+        try keyboardStore.clear()
+        directEnabled = false
+        try macStore.clear()
+        mac = nil
+        lastMacCheck = nil
+        verifiedMac = nil
+        connectionFailed = false
+    }
+
+    func discardRetry() {
+        if let macRetryURL {
+            try? FileManager.default.removeItem(at: macRetryURL)
+            if status == "Mac unavailable" {
+                bridge.reset()
+                status = "Transcription idle"
+                recoveryMessage = nil
+            }
+        }
+        macRetryURL = nil
+        retryDestination = nil
+    }
+
+    var retryMatchesMac: Bool {
+        useMac && mac != nil && retryDestination == mac
+    }
+
+    var canRetryOnMac: Bool {
+        macRetryURL != nil && retryMatchesMac && status != "Transcribing"
+    }
+
+    func retryMac() async {
+        guard let url = macRetryURL, canRetryOnMac else { return }
+        await transcribeOnMac(url, dictationID: nil)
+    }
+
+    private func transcribeOnMac(_ url: URL, dictationID: UUID?) async {
+        status = "Transcribing"
+        recoveryMessage = nil
+        providerRecoveryKind = nil
+        bridge.save(.init(phase: .processing, message: "Transcribing on your Mac…", updatedAt: Date()))
+        let destination = mac
+        let request = dictationID ?? UUID()
+        let trail = DictationTrail()
+        do {
+            guard let mac = destination else { throw WiFiWireError.invalidPairing }
+            let data = try Data(contentsOf: url, options: .mappedIfSafe)
+            let payload = verifiedMac?.activityVersion == 1 ? try WiFiActivityFrame.tag(data, request: request) : data
+            trail.record(.sending, request)
+            let text = try await transport(mac).transcribe(payload)
+            try Task.checkCancellation()
+            guard FoilTranscriptQuality.isAcceptable(text) else { throw WiFiWireError.noSpeech }
+            lastMacCheck = Date()
+            trail.record(.received, request)
+            status = "Transcribed on Mac"
+            bridge.complete(transcript: text, message: "Mac transcript ready.", dictationID: dictationID)
+            if macRetryURL == url { discardRetry() }
+        } catch {
+            guard !Task.isCancelled else { trail.record(.cancelled, request); return }
+            if case WiFiWireError.noSpeech = error {
+                trail.record(.noSpeech, request)
+                if macRetryURL == url { discardRetry() }
+                status = "No speech detected"
+                recoveryMessage = "Try recording again."
+            } else {
+                trail.record(.failed, request)
+                if dictationID != nil {
+                    retryDestination = destination
+                    macRetryURL = url
+                }
+                verifiedMac = nil
+                connectionFailed = true
+                status = "Mac unavailable"
+                recoveryMessage = "Check Wi-Fi, Mac sharing and the local model. Retry in Foil."
+            }
+            bridge.fail(message: status + ". Return to Foil.")
+        }
+    }
+
+    func cancelKeyboardTranscription() {
+        if status == "Transcribing" { status = "Transcription canceled" }
+    }
+
+    func transcribeLatestRecording(_ recordingURL: URL?, dictationID: UUID? = nil) async {
         guard let recordingURL else {
             status = TranscriptionError.missingRecording.localizedDescription
             recoveryMessage = "Record first, then tap Transcribe."
             providerRecoveryKind = nil
+            return
+        }
+        if useMac {
+            await transcribeOnMac(recordingURL, dictationID: dictationID)
             return
         }
         guard let apiKey else {
@@ -74,6 +261,7 @@ final class TranscriptionController: ObservableObject {
 
         do {
             let transcript = try await client.transcribe(audioFileURL: recordingURL, apiKey: apiKey)
+            guard !Task.isCancelled else { return }
             guard FoilTranscriptQuality.isAcceptable(transcript) else {
                 status = "No speech detected"
                 recoveryMessage = "Record again, or reset shared state to return the keyboard to ready."
@@ -85,82 +273,15 @@ final class TranscriptionController: ObservableObject {
             status = "Transcription complete"
             recoveryMessage = nil
             providerRecoveryKind = nil
-            bridge.complete(transcript: finalTranscript, message: "Groq transcript ready. Switch back and tap Insert latest.")
+            bridge.complete(transcript: finalTranscript, message: "Groq transcript ready. Switch back and tap Insert latest.", dictationID: dictationID)
         } catch {
+            guard !Task.isCancelled else { return }
             let presentation = Self.providerFailurePresentation(for: error)
             status = presentation.status
             recoveryMessage = presentation.recoveryMessage
             providerRecoveryKind = presentation.recoveryKind
             bridge.fail(message: presentation.keyboardMessage)
         }
-    }
-
-    static func providerFailurePresentation(for error: Error) -> FoilProviderFailurePresentation {
-        if let transcriptionError = error as? TranscriptionError {
-            switch transcriptionError {
-            case .httpStatus(401), .httpStatus(403):
-                return FoilProviderFailurePresentation(
-                    status: "Provider key rejected",
-                    recoveryMessage: "Replace the saved Groq key below, then tap Transcribe again.",
-                    keyboardMessage: "Groq key rejected. Open Foil app to update provider key.",
-                    recoveryKind: .updateProviderKey
-                )
-            case .httpStatus(let status):
-                return FoilProviderFailurePresentation(
-                    status: "Provider error HTTP \(status)",
-                    recoveryMessage: "Wait a moment, then tap Transcribe again. If this repeats, check provider status.",
-                    keyboardMessage: "Provider error. Open Foil app to retry.",
-                    recoveryKind: .retryable
-                )
-            case .invalidResponse:
-                return FoilProviderFailurePresentation(
-                    status: "Provider response unreadable",
-                    recoveryMessage: "Tap Transcribe again. If this repeats, reset shared state and record again.",
-                    keyboardMessage: "Provider response unreadable. Open Foil app to retry.",
-                    recoveryKind: .retryable
-                )
-            case .missingAPIKey:
-                return FoilProviderFailurePresentation(
-                    status: TranscriptionError.missingAPIKey.localizedDescription,
-                    recoveryMessage: "Save a Groq key below, then tap Transcribe again.",
-                    keyboardMessage: "Groq key needed. Open Foil app to add provider key.",
-                    recoveryKind: .updateProviderKey
-                )
-            case .missingRecording:
-                return FoilProviderFailurePresentation(
-                    status: TranscriptionError.missingRecording.localizedDescription,
-                    recoveryMessage: "Record first, then tap Transcribe.",
-                    keyboardMessage: "Recording needed. Open Foil app to recover.",
-                    recoveryKind: .retryable
-                )
-            }
-        }
-
-        if let urlError = error as? URLError {
-            switch urlError.code {
-            case .notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotFindHost, .cannotConnectToHost:
-                return FoilProviderFailurePresentation(
-                    status: "Network unavailable",
-                    recoveryMessage: "Check the connection, then tap Transcribe again.",
-                    keyboardMessage: "Network unavailable. Open Foil app to retry.",
-                    recoveryKind: .retryable
-                )
-            default:
-                return FoilProviderFailurePresentation(
-                    status: "Network request failed",
-                    recoveryMessage: "Check the connection or provider status, then tap Transcribe again.",
-                    keyboardMessage: "Network request failed. Open Foil app to retry.",
-                    recoveryKind: .retryable
-                )
-            }
-        }
-
-        return FoilProviderFailurePresentation(
-            status: "Transcription failed",
-            recoveryMessage: "Check the key or network, then tap Transcribe again.",
-            keyboardMessage: "Transcription failed. Open Foil app to retry.",
-            recoveryKind: .retryable
-        )
     }
 
     private var apiKey: String? {
@@ -189,16 +310,4 @@ final class TranscriptionController: ObservableObject {
         }
         return value
     }
-}
-
-enum FoilProviderRecoveryKind: Equatable {
-    case retryable
-    case updateProviderKey
-}
-
-struct FoilProviderFailurePresentation: Equatable {
-    var status: String
-    var recoveryMessage: String
-    var keyboardMessage: String
-    var recoveryKind: FoilProviderRecoveryKind
 }

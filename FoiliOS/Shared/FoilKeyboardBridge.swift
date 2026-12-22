@@ -152,9 +152,10 @@ struct FoilKeyboardBridge {
         complete(transcript: FoilIOSConstants.fakeTranscript, message: "Fake transcript ready")
     }
 
-    func complete(transcript: String, message: String = "Transcript ready") {
+    func complete(transcript: String, message: String = "Transcript ready", dictationID: UUID? = nil) {
         save(
             FoilKeyboardSnapshot(
+                dictationID: dictationID,
                 phase: .complete,
                 transcript: transcript,
                 message: message,
@@ -175,10 +176,12 @@ struct FoilKeyboardBridge {
     }
 
     func consumeTranscriptForInsertion(
+        matching expectedID: UUID? = nil,
         now: Date = Date(),
         staleAfter: TimeInterval = FoilKeyboardSnapshot.defaultTranscriptStaleAfter
     ) -> String? {
         let snapshot = load()
+        if let expectedID, snapshot.dictationID != expectedID { return nil }
         let transcript = snapshot.insertableTranscript(now: now, staleAfter: staleAfter)
         persist(
             .initial,
@@ -274,6 +277,7 @@ struct FoilKeyboardBridge {
             operation: operation,
             phase: snapshot.phase,
             hasTranscript: snapshot.transcript?.isEmpty == false,
+            consumedDictationID: consumedSnapshot?.dictationID,
             consumedPhase: consumedSnapshot?.phase,
             consumedHadInsertableTranscript: consumedSnapshot?.insertableTranscript() != nil,
             insertedCharacterCount: insertedCharacterCount,

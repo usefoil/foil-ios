@@ -1,0 +1,101 @@
+{
+  "version": "0.1.0",
+  "build": 38,
+  "source": "TestFlight",
+  "previousBuild": 37,
+  "session": "paired Mac over Wi-Fi",
+  "audio": "synthetic Mac speaker",
+  "stop": "automatic",
+  "results": [
+    {
+      "host": "safari-line",
+      "case": "train",
+      "passed": true,
+      "wordMatch": true,
+      "copies": 1,
+      "freshInsert": true,
+      "idle": true,
+      "cleaned": true,
+      "macTransfers": 1,
+      "whisperTransfers": 1,
+      "playbackEndToInsertMs": 1460,
+      "inputEvents": 1,
+      "wordCount": 6,
+      "differentWordIndices": []
+    },
+    {
+      "host": "safari-paragraph",
+      "case": "short",
+      "passed": true,
+      "wordMatch": true,
+      "copies": 1,
+      "freshInsert": true,
+      "idle": true,
+      "cleaned": true,
+      "macTransfers": 1,
+      "whisperTransfers": 1,
+      "playbackEndToInsertMs": 1002,
+      "inputEvents": 1,
+      "wordCount": 2,
+      "differentWordIndices": []
+    },
+    {
+      "host": "safari-password",
+      "case": "secure",
+      "passed": true,
+      "keyboardAbsent": true
+    },
+    {
+      "host": "notes",
+      "case": "train",
+      "passed": true,
+      "wordMatch": true,
+      "copies": 1,
+      "freshInsert": true,
+      "idle": true,
+      "cleaned": true,
+      "macTransfers": 1,
+      "whisperTransfers": 1,
+      "playbackEndToInsertMs": 1747,
+      "wordCount": 6,
+      "differentWordIndices": []
+    },
+    {
+      "host": "reminders",
+      "case": "train",
+      "passed": true,
+      "wordMatch": true,
+      "copies": 1,
+      "freshInsert": true,
+      "idle": true,
+      "cleaned": true,
+      "macTransfers": 1,
+      "whisperTransfers": 1,
+      "playbackEndToInsertMs": 1659,
+      "wordCount": 6,
+      "differentWordIndices": []
+    },
+    {
+      "host": "safari-line",
+      "case": "long",
+      "passed": true,
+      "wordMatch": true,
+      "copies": 1,
+      "freshInsert": true,
+      "idle": true,
+      "cleaned": true,
+      "macTransfers": 1,
+      "whisperTransfers": 1,
+      "playbackEndToInsertMs": 687,
+      "inputEvents": 1,
+      "wordCount": 16,
+      "differentWordIndices": []
+    },
+    {
+      "host": "safari-password",
+      "case": "secure",
+      "passed": true,
+      "keyboardAbsent": true
+    }
+  ]
+}

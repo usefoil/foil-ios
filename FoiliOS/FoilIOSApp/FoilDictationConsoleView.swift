@@ -6,6 +6,7 @@ struct FoilDictationConsoleView: View {
     let audioStatus: String
     let transcriptionStatus: String
     let isRecording: Bool
+    let level: UInt8
     let hasSavedRecording: Bool
     let performPrimary: (FoilAppPrimaryAction) -> Void
     let performSecondary: (FoilAppSecondaryAction) -> Void
@@ -68,7 +69,10 @@ struct FoilDictationConsoleView: View {
 
             VStack(alignment: .leading, spacing: 10) {
                 FoilStatusRow(text: snapshotMessage, systemImage: "keyboard")
-                FoilStatusRow(text: audioStatus, systemImage: "mic")
+                HStack {
+                    FoilStatusRow(text: audioStatus, systemImage: "mic")
+                    if isRecording { AudioLevelBars(level: level) }
+                }
                 FoilStatusRow(text: transcriptionStatus, systemImage: "text.bubble")
             }
             .font(.callout)

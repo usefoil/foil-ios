@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<style>
+body { margin:0; overflow:hidden; background:transparent; }
+button { border:7px solid #ffffff38; background:#5856d6; color:white; display:grid;
+ place-items:center; width:112px; height:112px; border-radius:50%; touch-action:manipulation; }
+button:active { opacity:.75 }
+button:disabled { background:#777 }
+button.recording { background:#df272e }
+button.recording svg { display:none }
+button.recording:after { content:''; background:white; width:34px; height:34px; border-radius:6px }
+</style>
+<button aria-label="Dictate to Mac">
+<svg aria-hidden="true" width="38" height="46" viewBox="0 0 38 46" fill="white">
+<rect x="10" y="1" width="18" height="29" rx="9"/>
+<path d="M3 20a16 16 0 0 0 32 0M19 36v8M11 44h16" stroke="white" stroke-width="3.6" fill="none" stroke-linecap="round"/>
+</svg>
+</button>
+<script>
+'use strict';
+const button = document.querySelector('button');
+const post = (event, data = '') => window.webkit.messageHandlers.recorder.postMessage({event, data});
+// The native keyboard supplies only the duration, never pairing data.
+const seconds = [0, 2, 5, 10].includes(window.foilPauseSeconds) ? window.foilPauseSeconds : 0;
+const tickMs = 50;
+const pauseTicks = seconds * 1000 / tickMs;
+let active;
+function release(s) {
+  clearTimeout(s.limit);
+  clearInterval(s.meter);
+  s.stream?.getTracks().forEach(t => t.stop());
+  s.context?.close().catch(() => {});
+  button.className = '';
+  button.setAttribute('aria-label','Dictate to Mac');
+}
+function abort(s, event) {
+  if (!s || active !== s) return;
+  active = null;
+  release(s);
+  if (event) post(event);
+}
+function finish(s) {
+  if (s !== active || s.recorder?.state !== 'recording') return;
+  button.disabled = true;
+  s.recorder.stop();
+  release(s);
+  post('stopped');
+}
+// A fan can stay above the absolute silence threshold. Require the selected duration
+// of low variation after several stronger frames. Keep the reference local
+// so an early loud syllable cannot set the threshold for a whole recording.
+function steadyBackground(levels) {
+  if (levels.length < pauseTicks + 5) return false;
+  const tail = levels.slice(-pauseTicks).sort((a,b) => a-b);
+  const low = tail[Math.floor(pauseTicks * .1)], high = tail[Math.floor(pauseTicks * .9)];
+  if (low < .002 || high > .03 || high > low * 2 || tail[pauseTicks-1] > high * 1.5) return false;
+  return levels.slice(0, -pauseTicks).filter(x => x > 2 * high).length >= 5;
+}
+button.onclick = async () => {
+  if (active) { finish(active); return; }
+  const s = active = {};
+  button.disabled = true;
+  post('starting');
+  try {
+    if (!navigator.mediaDevices || !window.MediaRecorder ||
+        !MediaRecorder.isTypeSupported('audio/mp4')) return abort(s, 'unsupported');
+    const stream = await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+    if (active !== s) { stream.getTracks().forEach(t => t.stop()); return; }
+    s.stream = stream;
+    stream.getAudioTracks()[0].onended = () => abort(s,'interrupted');
+    s.context = new AudioContext();
+    await s.context.resume();
+    if (active !== s) return;
+    const meter = s.context.createAnalyser();
+    meter.fftSize = 2048;
+    s.context.createMediaStreamSource(stream).connect(meter);
+    const samples = new Float32Array(meter.fftSize);
+    const levels = [];
+    let sound = 0, quiet = 0, peak = 0, ticks = 0;
+    let onset = 0, below = 0, voiced = 0;
+    const chunks = [];
+    s.recorder = new MediaRecorder(stream, {mimeType:'audio/mp4', audioBitsPerSecond:64000});
+    s.recorder.onerror = () => abort(s,'interrupted');
+    s.recorder.ondataavailable = e => { if (active === s) chunks.push(e.data); };
+    s.recorder.onstop = () => {
+      if (active !== s) return;
+      const clip = new Blob(chunks,{type:'audio/mp4'});
+      if (!clip.size || clip.size > 4194304) return abort(s,'invalid');
+      if (sound < 2) return abort(s,'silent');
+      const reader = new FileReader();
+      reader.onerror = () => abort(s,'invalid');
+      reader.onload = () => {
+        if (active !== s) return;
+        active = null;
+        post('audio', reader.result.split(',')[1]);
+      };
+      reader.readAsDataURL(clip);
+    };
+    s.recorder.start();
+    button.className = 'recording';
+    button.setAttribute('aria-label','Stop recording');
+    button.disabled = false;
+    post('listening');
+    s.limit = setTimeout(() => finish(s), 60000);
+    s.meter = setInterval(() => {
+      meter.getFloatTimeDomainData(samples);
+      let power = 0;
+      for (const x of samples) power += x*x;
+      const level = Math.sqrt(power/samples.length);
+      // Match the app meter. Send only a coarse display value every 100 ms.
+      peak = Math.max(peak, level);
+      if (++ticks % 2 === 0) {
+        const bucket = Math.round(Math.min(12, Math.max(0, (20*Math.log10(peak) + 60) / 4)));
+        post('level', String(bucket));
+        peak = 0;
+      }
+      if (pauseTicks) {
+        levels.push(level);
+        if (levels.length > pauseTicks + 40) levels.shift();
+      }
+      // Keep the manual stop's minimum audio check independent of auto-stop.
+      // A single 50 ms peak defers the decision for 150 ms. Only a second
+      // active frame within that window can restart the whole pause.
+      quiet++;
+      if (level >= .004) {
+        sound++;
+        below = 0;
+        onset++;
+        if (onset >= 2) {
+          voiced += onset === 2 ? 2 : 1;
+          quiet = 0;
+        }
+      } else {
+        below++;
+        if (below >= 3) onset = 0;
+        if (below >= 6 && sound < 5) sound = 0;
+        if (quiet >= 6 && voiced < 5) voiced = 0;
+      }
+      if (pauseTicks && voiced >= 5 && onset !== 1 &&
+          (quiet >= pauseTicks || steadyBackground(levels))) finish(s);
+    }, tickMs);
+  } catch(e) { abort(s, e.name === 'NotAllowedError' ? 'denied' : 'unavailable'); }
+};
+window.addEventListener('pagehide', () => abort(active));
+document.addEventListener('visibilitychange', () => { if (document.hidden) abort(active,'interrupted'); });
+post('ready');
+</script>
+</html>

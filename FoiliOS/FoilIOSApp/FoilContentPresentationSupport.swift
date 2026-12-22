@@ -60,19 +60,6 @@ enum FoilContentPresentationSupport {
         }
     }
 
-    static var microphonePermissionSummary: String {
-        switch AVAudioApplication.shared.recordPermission {
-        case .granted:
-            "Microphone allowed"
-        case .denied:
-            "Microphone blocked in Settings"
-        case .undetermined:
-            "Microphone will be requested"
-        @unknown default:
-            "Microphone status unavailable"
-        }
-    }
-
     static var microphoneSetupState: FoilMicrophoneSetupState {
         switch AVAudioApplication.shared.recordPermission {
         case .granted:
