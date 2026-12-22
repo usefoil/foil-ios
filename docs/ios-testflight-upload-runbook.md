@@ -1,14 +1,14 @@
 # iOS TestFlight Upload Runbook
 
-See the [build 46 handoff](testflight-46.md) for upload status and the
-[build 37 handoff](testflight-37.md) for review copy and open decisions. This page documents packaging and the earlier
+See the [build 47 handoff](testflight-47.md) for external review copy and open decisions.
+The [build 46 handoff](testflight-46.md) covers the last internal distribution. This page documents packaging and the earlier
 upload procedure. A validation request transfers a package to Apple.
 An upload can distribute a build to testers automatically.
 
 ## Account
 
 - Foil Dictation, Apple ID `6777069277`, bundle `com.neonwatty.FoilIOS`.
-- On December 22, 2026 Apple received internal-only `0.1.0 (46)`. Use a new number for the next build.
+- On December 22, 2026 Apple received internal-only `0.1.0 (46)`. Build 47 is reserved for external testing.
   One internal group has all-build access. Check distribution before uploading.
 - Keep credentials outside the repository. The upload and tester examples below
   are separate actions. Check existing groups and testers before creating any.
@@ -57,6 +57,12 @@ Then commands can refer to:
 
 ## Regenerate Archive And IPA
 
+These commands prepare an external-capable export for build 47. For an internal-only
+build set testFlightInternalTestingOnly to True and omit --external. Keep the
+original export directory intact. The settings check reads the adjacent Xcode
+plist, so also verify the IPA checksum before upload and confirm the actual
+audience after processing in App Store Connect.
+
 Run from the iOS repo. Generate a new local directory for each candidate.
 Automatic provisioning can refresh profiles on the Apple developer team.
 
@@ -71,7 +77,7 @@ with open(sys.argv[1], "wb") as handle:
     plistlib.dump(dict(method="app-store-connect", teamID="B3A6AN2HA4",
                        destination="export", signingStyle="automatic",
                        manageAppVersionAndBuildNumber=False, uploadSymbols=True,
-                       testFlightInternalTestingOnly=True), handle)
+                       testFlightInternalTestingOnly=False), handle)
 PYEND
 (cd FoiliOS && xcodegen generate)
 xcodebuild archive -project FoiliOS/FoilIOS.xcodeproj -scheme FoilIOS \
@@ -81,13 +87,13 @@ xcodebuild -exportArchive -archivePath "$out/Foil.xcarchive" \
   -exportPath "$out/export" -exportOptionsPlist "$out/ExportOptions.plist" \
   -allowProvisioningUpdates
 ipa="$out/export/Foil iOS.ipa"
-python3 -B scripts/check-testflight.py "$ipa" --version 0.1.0 --build 46
+python3 -B scripts/check-testflight.py "$ipa" --version 0.1.0 --build 47 --external
 ```
 
 The package check requires the distribution-signed app and keyboard, matching
 version and build, the shared App Group, privacy manifests, permission and
 background keys, the in-app policy, both icon sizes and shortcut metadata.
-The keyboard check for 46 requires the bundled WebKit recorder and permission keys, typing, keyboard switching and the session fallback. It verifies the pause picker in the containing app and the duration input in the recorder, and rejects the development launch link. This export is internal only.
+The keyboard check for 47 requires the bundled WebKit recorder and permission keys, typing, keyboard switching and the session fallback. It verifies the pause picker in the containing app and the duration input in the recorder, and rejects the development launch link.
 From build 39 onward, the verifier compares the rendered iPhone and iPad icons with the current catalog. Update the expected build with each release.
 
 ## Validate With API Key
@@ -131,8 +137,7 @@ description from the actual exported IPA.
 ## Export compliance
 
 Review the shipping binary and use Apple's encryption questionnaire for
-this build. The earlier answer predates local pairing. Do not automatically
-reuse it. See the [build 37 handoff](testflight-37.md) for implementation details.
+this build. Get an answer for this build before recording a declaration. See the [build 37 handoff](testflight-37.md) for implementation details.
 
 ## Historical group and upload examples for build 1
 

@@ -1,4 +1,4 @@
-# Foil Keyboard · Internal TestFlight 46
+# Foil Keyboard · TestFlight 47 candidate
 
 ## What to expect
 
@@ -10,7 +10,7 @@
 
 The keyboard offers typing and the globe without Full Access, a network or an active session. iOS may substitute the system keyboard in secure fields, and apps can block extensions.
 
-## Pause timing in build 46
+## Pause timing since build 46
 
 In **Foil → Setup & tools → Stop after pause**, choose the pause length on each iPhone. It applies to Foil Keyboard and the five-minute session. Foil keeps the saved choice on each iPhone. If there is no saved choice, both modes use Manual. In automatic modes, speech restarts the wait and you can tap again to finish sooner.
 

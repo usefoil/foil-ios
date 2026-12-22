@@ -18,15 +18,19 @@ See [setup and review checks](docs/app-store-keyboard.md) for one-tap dictation
 and the optional five-minute session. The [prototype notes](docs/keyboard-mic-prototype.md)
 cover earlier experiments.
 
-## Current Prototype
+## Private iPhone beta
+
+Requires iOS 17 or later. For local transcription, run Foil for Mac 1.17.0 or later
+on the same private Wi-Fi network. See the [pairing guide](https://github.com/usefoil/foil/blob/main/docs/iphone-wifi-dictation.md).
 
 - Native iOS app target: `com.neonwatty.FoilIOS`
 - Custom keyboard extension: `com.neonwatty.FoilIOS.Keyboard`
 - App Group: `group.com.neonwatty.FoilIOS`
 - Project generator: XcodeGen via `FoiliOS/project.yml`
-- [Internal TestFlight build 0.1.0 (45)](docs/testflight-45.md)
+- [External TestFlight candidate 0.1.0 (47)](docs/testflight-47.md)
+- [Internal TestFlight build 0.1.0 (46)](docs/testflight-46.md)
 
-The prototype supports:
+The beta supports:
 
 - recording with the visible keyboard mic or a session in the containing app;
 - transcribing on a paired Mac over Wi-Fi or through the optional Groq-compatible provider;

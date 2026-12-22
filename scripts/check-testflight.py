@@ -86,7 +86,18 @@ if __name__ == "__main__":
     parser.add_argument("ipa", type=Path)
     parser.add_argument("--version", required=True)
     parser.add_argument("--build", required=True)
+    parser.add_argument("--external", action="store_true",
+                        help="Check Xcode's adjacent ExportOptions.plist for external testing")
     args = parser.parse_args()
+    if args.external:
+        export = args.ipa.with_name("ExportOptions.plist")
+        require(export.is_file(), "missing ExportOptions.plist beside IPA")
+        options = plist(export)
+        require(options.get("method") == "app-store-connect"
+                and options.get("destination") == "export"
+                and options.get("testFlightInternalTestingOnly") is False,
+                "expected an explicit external-capable App Store Connect export")
+        print("PASS external TestFlight export settings")
     with tempfile.TemporaryDirectory() as directory:
         subprocess.run(["ditto", "-x", "-k", args.ipa, directory], check=True)
         check(Path(directory) / "Payload" / "Foil iOS.app", args.version, args.build)
