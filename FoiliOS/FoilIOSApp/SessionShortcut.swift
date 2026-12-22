@@ -67,8 +67,11 @@ struct StartFoilSession: AppIntent {
     static let description = IntentDescription("Open Foil and keep the mic active for five minutes. Tap the keyboard mic to dictate using your paired computer.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
     static var openAppWhenRun: Bool { true }
+    // Xcode 16 lacks IntentModes even when the property is availability-gated.
+    #if compiler(>=6.2)
     @available(iOS 26.0, *)
     static var supportedModes: IntentModes { .foreground(.immediate) }
+    #endif
 
     @MainActor func perform() async throws -> some IntentResult {
         SessionShortcut.shared.request(SessionShortcut.action)
