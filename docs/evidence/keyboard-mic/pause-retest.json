@@ -1,0 +1,149 @@
+{
+  "device": "iPhone-preview",
+  "configuration": "Development-signed Release",
+  "host": "Safari blank test field",
+  "source": "Mac synthetic speech, local Mac transcription",
+  "settingSeconds": 5,
+  "toneDurationMs": 20,
+  "passedDefinition": "Full normalized text once, automatic finish, one matching Mac send. Timing recorded separately.",
+  "builds": {
+    "45.2": [
+      {
+        "mode": "direct",
+        "gapMs": 3000,
+        "passed": false,
+        "reason": "Timeout. Phone logged an insertion request. Field result unverified."
+      },
+      {
+        "mode": "session",
+        "passed": true,
+        "gapMs": 3000,
+        "wordCount": 14,
+        "wordMatch": true,
+        "inputEvents": 1,
+        "macMatches": 1,
+        "macElapsedMs": 228,
+        "speechEndToInsertMs": 7214,
+        "manualTap": false,
+        "withinOneSecondOfFive": false
+      },
+      {
+        "mode": "session",
+        "passed": true,
+        "gapMs": 3000,
+        "wordCount": 14,
+        "wordMatch": true,
+        "inputEvents": 1,
+        "macMatches": 1,
+        "macElapsedMs": 224,
+        "speechEndToInsertMs": 7456,
+        "manualTap": false,
+        "toneAfterSpeechMs": 2600,
+        "withinOneSecondOfFive": false
+      },
+      {
+        "mode": "session",
+        "passed": true,
+        "gapMs": 4150,
+        "wordCount": 14,
+        "wordMatch": true,
+        "inputEvents": 1,
+        "macMatches": 1,
+        "macElapsedMs": 228,
+        "speechEndToInsertMs": 5305,
+        "manualTap": false,
+        "withinOneSecondOfFive": true
+      },
+      {
+        "mode": "direct",
+        "gapMs": 3000,
+        "passed": false,
+        "reason": "Timeout. Test discarded the clip."
+      }
+    ],
+    "45.3": [
+      {
+        "mode": "direct",
+        "passed": true,
+        "gapMs": 3000,
+        "wordCount": 14,
+        "wordMatch": true,
+        "inputEvents": 1,
+        "macMatches": 1,
+        "macElapsedMs": 239,
+        "speechEndToInsertMs": 5246,
+        "manualTap": false,
+        "withinOneSecondOfFive": true
+      },
+      {
+        "mode": "session",
+        "passed": true,
+        "gapMs": 3000,
+        "wordCount": 14,
+        "wordMatch": true,
+        "inputEvents": 1,
+        "macMatches": 1,
+        "macElapsedMs": 227,
+        "speechEndToInsertMs": 11747,
+        "manualTap": false,
+        "toneAfterSpeechMs": 3500,
+        "withinOneSecondOfFive": false
+      },
+      {
+        "mode": "session",
+        "passed": true,
+        "gapMs": 4150,
+        "wordCount": 14,
+        "wordMatch": true,
+        "inputEvents": 1,
+        "macMatches": 1,
+        "macElapsedMs": 217,
+        "speechEndToInsertMs": 5144,
+        "manualTap": false,
+        "withinOneSecondOfFive": true
+      },
+      {
+        "mode": "direct",
+        "passed": true,
+        "gapMs": 4150,
+        "wordCount": 14,
+        "wordMatch": true,
+        "inputEvents": 1,
+        "macMatches": 1,
+        "macElapsedMs": 267,
+        "speechEndToInsertMs": 5308,
+        "manualTap": false,
+        "toneAfterSpeechMs": 3500,
+        "withinOneSecondOfFive": true
+      },
+      {
+        "mode": "session",
+        "passed": true,
+        "gapMs": 3000,
+        "wordCount": 14,
+        "wordMatch": true,
+        "inputEvents": 1,
+        "macMatches": 1,
+        "macElapsedMs": 221,
+        "speechEndToInsertMs": 5084,
+        "manualTap": false,
+        "toneAfterSpeechMs": 3500,
+        "withinOneSecondOfFive": true
+      },
+      {
+        "mode": "session",
+        "passed": true,
+        "gapMs": 3000,
+        "wordCount": 14,
+        "wordMatch": true,
+        "inputEvents": 1,
+        "macMatches": 1,
+        "macElapsedMs": 239,
+        "speechEndToInsertMs": 5069,
+        "manualTap": false,
+        "toneAfterSpeechMs": 3500,
+        "withinOneSecondOfFive": true
+      }
+    ]
+  }
+}

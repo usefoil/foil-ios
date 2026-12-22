@@ -1,0 +1,68 @@
+{
+  "build": "0.1.0 (44)",
+  "delivery": "TestFlight",
+  "source": "synthetic voice via Mac speaker",
+  "direct": {
+    "safari": {
+      "wordMatch": true,
+      "copies": 1,
+      "freshInsert": true,
+      "idle": true,
+      "inputEvents": 1,
+      "macMatches": 1,
+      "sidePixelsDuringSpeech": 2436
+    },
+    "notes": {
+      "wordMatch": true,
+      "copies": 1,
+      "freshInsert": true,
+      "idle": true,
+      "macMatches": 1,
+      "macTransfers": 1,
+      "whisperTransfers": 1,
+      "playbackEndToInsertMs": 1381,
+      "cleaned": true
+    }
+  },
+  "session": {
+    "safari": [
+      {
+        "wordMatch": true,
+        "copies": 1,
+        "freshInsert": true,
+        "idle": true,
+        "inputEvents": 1,
+        "manual": true,
+        "macMatches": 1,
+        "passedWithPause": false
+      },
+      {
+        "wordMatch": true,
+        "copies": 1,
+        "freshInsert": true,
+        "idle": true,
+        "inputEvents": 1,
+        "manual": true,
+        "macMatches": 1,
+        "passedWithPause": false
+      }
+    ],
+    "safariLeveled": {
+      "wordMatch": true,
+      "copies": 1,
+      "freshInsert": false,
+      "idle": true,
+      "inputEvents": 1,
+      "manual": true,
+      "passedWithPause": false,
+      "delayedReceipt": {
+        "secondsBeforeReport": 9.02,
+        "matches": 1,
+        "macToInsertMs": 209,
+        "characters": 32,
+        "idle": true,
+        "operation": "insert"
+      }
+    }
+  }
+}

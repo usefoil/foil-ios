@@ -122,11 +122,11 @@ extension FoilDictationLoopPresenter {
             FoilSetupRoutePresentation(
                 routeID: macRouteID,
                 title: "Use my Mac",
-                badge: "Future path",
-                detail: "Mac pairing is coming soon. This is the future product path, but it is not the current beta setup route. After pairing is available, Foil will show a RouteReceipt only after the Mac handles the request.",
+                badge: "Wi-Fi",
+                detail: "Transcribe with local Whisper on your Mac over encrypted Wi-Fi. No cloud fallback.",
                 systemImage: "desktopcomputer",
                 isRecommended: true,
-                isUsableNow: false
+                isUsableNow: true
             ),
             FoilSetupRoutePresentation(
                 routeID: iPhoneAPIKeyRouteID,
@@ -147,20 +147,6 @@ extension FoilDictationLoopPresenter {
                 isUsableNow: true
             )
         ]
-    }
-
-    static func macPairingPreviewPresentation() -> FoilMacPairingPreviewPresentation {
-        FoilMacPairingPreviewPresentation(
-            protocolFamily: localBridgeProtocolFamily,
-            requestedRouteID: macSelectedRouteID,
-            receiptName: routeReceiptName,
-            supportedRouteIDs: macSupportedRouteIDs,
-            title: "Mac pairing preview",
-            detail: "Mac pairing is not connected in this build. Foil will not call setup complete from this route until pairing, route receipt, keyboard health, and insertion are all proven.",
-            contractDetail: "Future bridge requests use \(localBridgeProtocolFamily) and default to \(macSelectedRouteID), so the Mac can resolve its selected transcription route.",
-            receiptDetail: "After a Mac handles the request, Foil will show a \(routeReceiptName) with the resolved route, such as \(macSupportedRouteIDs.joined(separator: ", ")).",
-            fallbackTitle: "Set up API key on iPhone"
-        )
     }
 
     static func iPhoneAPIKeySetupPresentation() -> [FoilSetupChecklistItem] {
@@ -264,11 +250,11 @@ extension FoilDictationLoopPresenter {
     ) -> FoilOnboardingReadinessPresentation {
         if selectedRouteID == macRouteID {
             return FoilOnboardingReadinessPresentation(
-                title: "Mac pairing preview",
-                detail: "Mac pairing is not connected in this build. Use the iPhone API-key route for a complete setup today.",
+                title: "Verify your Mac",
+                detail: "Check the Wi-Fi connection and verify a recording before relying on your Mac.",
                 systemImage: "desktopcomputer.trianglebadge.exclamationmark",
                 isComplete: false,
-                blockers: ["Use an API key on this iPhone until the Mac bridge is available."]
+                blockers: ["Verify your Mac and complete a keyboard dictation."]
             )
         }
 

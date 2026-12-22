@@ -2,10 +2,10 @@ import XCTest
 @testable import FoilIOS
 
 final class FoilSetupRoutePresentationTests: XCTestCase {
-    func testRouteChoicesKeepMacFutureFacingButDefaultToCurrentBetaPath() {
+    func testRouteChoicesDefaultToLocalMac() {
         let routes = FoilDictationLoopPresenter.routeChoicePresentation()
 
-        XCTAssertEqual(FoilDictationLoopPresenter.defaultBetaRouteID, "iphone-api-key")
+        XCTAssertEqual(FoilDictationLoopPresenter.defaultBetaRouteID, "use-my-mac")
         XCTAssertEqual(
             routes.map(\.title),
             [
@@ -16,39 +16,15 @@ final class FoilSetupRoutePresentationTests: XCTestCase {
         )
         XCTAssertEqual(routes[0].routeID, "use-my-mac")
         XCTAssertTrue(routes[0].isRecommended)
-        XCTAssertFalse(routes[0].isUsableNow)
-        XCTAssertTrue(routes[0].detail.contains("pairing is coming soon"))
-        XCTAssertTrue(routes[0].detail.contains("future product path"))
-        XCTAssertTrue(routes[0].detail.contains("not the current beta setup route"))
-        XCTAssertFalse(routes[0].detail.contains("Mac actually handled"))
+        XCTAssertTrue(routes[0].isUsableNow)
+        XCTAssertTrue(routes[0].detail.contains("encrypted Wi-Fi"))
+        XCTAssertTrue(routes[0].detail.contains("No cloud fallback"))
         XCTAssertEqual(routes[1].routeID, "iphone-api-key")
         XCTAssertFalse(routes[1].isRecommended)
         XCTAssertTrue(routes[1].isUsableNow)
         XCTAssertEqual(routes[1].badge, "Current beta path")
         XCTAssertTrue(routes[1].detail.contains("fully usable for this beta"))
         XCTAssertEqual(routes[2].routeID, "advanced")
-    }
-
-    func testMacPairingPreviewExposesSharedContractNamesWithoutClaimingBridgeReady() {
-        let preview = FoilDictationLoopPresenter.macPairingPreviewPresentation()
-
-        XCTAssertEqual(preview.protocolFamily, "foil.localBridge")
-        XCTAssertEqual(preview.requestedRouteID, "mac-selected")
-        XCTAssertEqual(preview.receiptName, "RouteReceipt")
-        XCTAssertEqual(
-            preview.supportedRouteIDs,
-            [
-                "local-whisper-cpp",
-                "openai-whisper",
-                "custom-openai-compatible"
-            ]
-        )
-        XCTAssertTrue(preview.detail.contains("not connected in this build"))
-        XCTAssertTrue(preview.detail.contains("will not call setup complete"))
-        XCTAssertTrue(preview.contractDetail.contains("foil.localBridge"))
-        XCTAssertTrue(preview.contractDetail.contains("mac-selected"))
-        XCTAssertTrue(preview.receiptDetail.contains("RouteReceipt"))
-        XCTAssertTrue(preview.fallbackTitle.contains("API key"))
     }
 
     func testIPhoneAPISetupChecklistExplainsFullAccessAndKeyboardVerification() {

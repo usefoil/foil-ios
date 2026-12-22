@@ -1,0 +1,100 @@
+{
+  "build": 46,
+  "device": "iPhone-preview",
+  "source": "Mac synthetic speech, local Mac transcription, blank Safari field",
+  "savedPauseBefore": 5,
+  "savedPauseAfter": 5,
+  "manualTrials": [
+    {
+      "stage": "local",
+      "mode": "direct",
+      "gapMs": 11000,
+      "manualTap": true,
+      "inputEvents": 1,
+      "wordCount": 14,
+      "wordMatch": false,
+      "differentWordIndices": [
+        6
+      ],
+      "freshInsert": true,
+      "macMatches": 1,
+      "macElapsedMs": 239,
+      "idle": true
+    },
+    {
+      "stage": "local",
+      "mode": "session",
+      "gapMs": 11000,
+      "manualTap": true,
+      "inputEvents": 1,
+      "wordCount": 14,
+      "wordMatch": true,
+      "differentWordIndices": [],
+      "freshInsert": true,
+      "macMatches": 1,
+      "macElapsedMs": 250,
+      "idle": true
+    },
+    {
+      "stage": "retry",
+      "mode": "direct",
+      "gapMs": 11000,
+      "manualTap": true,
+      "inputEvents": 1,
+      "wordCount": 14,
+      "wordMatch": true,
+      "differentWordIndices": [],
+      "freshInsert": true,
+      "macMatches": 1,
+      "macElapsedMs": 247,
+      "idle": true
+    },
+    {
+      "stage": "testflight",
+      "mode": "direct",
+      "gapMs": 11000,
+      "manualTap": true,
+      "inputEvents": 1,
+      "wordCount": 14,
+      "wordMatch": true,
+      "differentWordIndices": [],
+      "freshInsert": true,
+      "macMatches": 1,
+      "macElapsedMs": 269,
+      "idle": true
+    },
+    {
+      "stage": "testflight",
+      "mode": "session",
+      "gapMs": 11000,
+      "manualTap": true,
+      "inputEvents": 1,
+      "wordCount": 14,
+      "wordMatch": false,
+      "differentWordIndices": [
+        8
+      ],
+      "freshInsert": true,
+      "macMatches": 1,
+      "macElapsedMs": 226,
+      "idle": true
+    },
+    {
+      "stage": "testflight",
+      "mode": "session",
+      "gapMs": 11000,
+      "manualTap": true,
+      "inputEvents": 1,
+      "wordCount": 15,
+      "wordMatch": false,
+      "differentWordIndices": [
+        12,
+        13
+      ],
+      "freshInsert": true,
+      "macMatches": 1,
+      "macElapsedMs": 233,
+      "idle": true
+    }
+  ]
+}

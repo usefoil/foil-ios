@@ -1,0 +1,54 @@
+{
+  "testflight43": {
+    "directSafari": {
+      "freshInsert": true,
+      "idle": true,
+      "wordMatch": true,
+      "copies": 1,
+      "inputEvents": 1,
+      "passed": true
+    },
+    "directNotes": {
+      "freshInsert": true,
+      "idle": true,
+      "wordMatch": true,
+      "copies": 1,
+      "passed": true,
+      "macTransfers": 1,
+      "whisperTransfers": 1,
+      "playbackEndToInsertMs": 1400,
+      "cleaned": true
+    },
+    "sessionSafari": {
+      "freshInsert": true,
+      "idle": true,
+      "wordMatch": true,
+      "copies": 1,
+      "inputEvents": 1,
+      "passed": true,
+      "manual": true
+    }
+  },
+  "development42.3": {
+    "sessionSafari": [
+      {
+        "freshInsert": true,
+        "idle": true,
+        "wordMatch": true,
+        "copies": 1,
+        "inputEvents": 1,
+        "passed": true,
+        "manual": false
+      },
+      {
+        "freshInsert": true,
+        "idle": true,
+        "wordMatch": true,
+        "copies": 1,
+        "inputEvents": 1,
+        "passed": true,
+        "manual": false
+      }
+    ]
+  }
+}

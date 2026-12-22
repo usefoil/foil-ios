@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'">
+<title>Foil speech check</title>
+<style>
+body { margin:18px; font:17px -apple-system, sans-serif }
+h1 { font-size:20px } input,textarea,button { font:inherit; padding:8px }
+input,textarea { width:100%;box-sizing:border-box;margin:6px 0;display:block }
+</style>
+<h1>Foil speech check</h1>
+<button id="reset">Clear test</button> <output id="count"></output>
+<input aria-label="Foil line" autocomplete="off" spellcheck="false">
+<textarea aria-label="Foil paragraph" rows="2" autocomplete="off" spellcheck="false"></textarea>
+<input aria-label="Foil password" autocomplete="off" type="password">
+<script>
+const fields = [...document.querySelectorAll('input,textarea')];
+let edits = 0, focus = 'none';
+function report(){
+  document.getElementById('count').textContent =
+    'Field '+focus+' edits '+edits+' lengths '+fields.map(f=>f.value.length).join(' ');
+}
+function clearTest(){
+  fields.forEach(f=>f.value='');
+  edits=0;
+  report();
+}
+document.getElementById('reset').onpointerdown = e=>{ e.preventDefault(); clearTest(); };
+fields.forEach((el,i)=>{
+  el.onfocus=()=>{focus=i; report()};
+  el.onblur=()=>{focus='none'; report()};
+  el.oninput=()=>{edits++; report()};
+});
+window.onpageshow=clearTest;
+clearTest();
+</script>
+</html>

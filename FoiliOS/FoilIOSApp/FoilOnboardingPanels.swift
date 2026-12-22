@@ -181,10 +181,10 @@ struct FoilKeyboardRecoveryChecklist: View {
 }
 
 struct FoilRouteFirstOnboardingPanel<ProviderEditor: View>: View {
+    @ObservedObject var transcription: TranscriptionController
     @Binding var selectedRouteID: String
     let setupReadiness: FoilSetupReadinessPresentation
     let onboardingReadiness: FoilOnboardingReadinessPresentation
-    let microphonePermissionSummary: String
     let providerCredentialSummary: String
     let hasConfiguredAPIKey: Bool
     let keyboardFullAccessEnabled: Bool
@@ -196,11 +196,7 @@ struct FoilRouteFirstOnboardingPanel<ProviderEditor: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Choose your setup route")
-                    .font(.headline)
-                Text("For this beta, finish setup with an API key on this iPhone. The Mac path stays visible as the future route.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                Text("Transcribe with").font(.headline)
             }
 
             VStack(alignment: .leading, spacing: 8) {
@@ -228,44 +224,11 @@ struct FoilRouteFirstOnboardingPanel<ProviderEditor: View>: View {
     private var selectedRouteDetails: some View {
         switch selectedRouteID {
         case FoilDictationLoopPresenter.macRouteID:
-            macRouteDetails
+            Text("Choose Done to return to Mac setup.")
         case FoilDictationLoopPresenter.advancedRouteID:
             advancedRouteDetails
         default:
             iPhoneAPIKeyRouteDetails
-        }
-    }
-
-    private var macRouteDetails: some View {
-        let preview = FoilDictationLoopPresenter.macPairingPreviewPresentation()
-
-        return VStack(alignment: .leading, spacing: 12) {
-            FoilSetupRow(
-                title: preview.title,
-                detail: preview.detail,
-                systemImage: "desktopcomputer"
-            )
-            FoilSetupRow(
-                title: "Bridge contract",
-                detail: preview.contractDetail,
-                systemImage: "point.3.connected.trianglepath.dotted"
-            )
-            FoilSetupRow(
-                title: preview.receiptName,
-                detail: preview.receiptDetail,
-                systemImage: "doc.text.magnifyingglass"
-            )
-            FoilReadinessPanel(onboardingReadiness: onboardingReadiness)
-            Button {
-                selectedRouteID = FoilDictationLoopPresenter.iPhoneAPIKeyRouteID
-            } label: {
-                Label(preview.fallbackTitle, systemImage: "iphone.gen3")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .buttonBorderShape(.roundedRectangle(radius: 8))
-            .accessibilityIdentifier("select-iphone-api-route-button")
         }
     }
 
@@ -285,11 +248,6 @@ struct FoilRouteFirstOnboardingPanel<ProviderEditor: View>: View {
             FoilSetupReadinessPanel(presentation: setupReadiness)
             FoilTestedTargetsPanel()
 
-            FoilSetupRow(
-                title: "Microphone",
-                detail: microphonePermissionSummary,
-                systemImage: "mic"
-            )
             FoilSetupRow(
                 title: "Provider route",
                 detail: providerCredentialSummary,

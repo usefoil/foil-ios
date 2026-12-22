@@ -147,7 +147,7 @@ final class FoilOnboardingReadinessPresentationTests: XCTestCase {
         XCTAssertTrue(presentation.blockers.isEmpty)
     }
 
-    func testOnboardingReadinessNeverCompletesForStubbedMacRoute() {
+    func testOnboardingReadinessRequiresMacVerificationRegardlessOfGroqKey() {
         let presentation = FoilDictationLoopPresenter.onboardingReadinessPresentation(
             selectedRouteID: "use-my-mac",
             hasConfiguredAPIKey: true,
@@ -165,7 +165,7 @@ final class FoilOnboardingReadinessPresentationTests: XCTestCase {
         )
 
         XCTAssertFalse(presentation.isComplete)
-        XCTAssertTrue(presentation.detail.contains("Mac pairing is not connected in this build"))
+        XCTAssertTrue(presentation.detail.contains("Check the Wi-Fi connection"))
     }
 
     func testBetaGuidanceNamesSafeTargetsAndClaimBoundaries() {

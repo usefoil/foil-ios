@@ -143,18 +143,6 @@ struct FoilSetupRoutePresentation: Equatable, Identifiable {
     var id: String { routeID }
 }
 
-struct FoilMacPairingPreviewPresentation: Equatable {
-    var protocolFamily: String
-    var requestedRouteID: String
-    var receiptName: String
-    var supportedRouteIDs: [String]
-    var title: String
-    var detail: String
-    var contractDetail: String
-    var receiptDetail: String
-    var fallbackTitle: String
-}
-
 struct FoilOnboardingReadinessPresentation: Equatable {
     var title: String
     var detail: String

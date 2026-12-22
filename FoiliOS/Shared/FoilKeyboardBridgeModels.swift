@@ -29,6 +29,7 @@ enum FoilKeyboardPhase: String, Codable, Equatable {
 struct FoilKeyboardSnapshot: Codable, Equatable {
     static let defaultTranscriptStaleAfter: TimeInterval = 300
 
+    var dictationID: UUID? = nil
     var phase: FoilKeyboardPhase
     var transcript: String?
     var message: String
@@ -65,6 +66,7 @@ struct FoilKeyboardStorageReport: Codable, Equatable {
     var operation: String
     var phase: FoilKeyboardPhase
     var hasTranscript: Bool
+    var consumedDictationID: UUID? = nil
     var consumedPhase: FoilKeyboardPhase? = nil
     var consumedHadInsertableTranscript: Bool? = nil
     var insertedCharacterCount: Int? = nil

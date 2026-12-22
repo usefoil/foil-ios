@@ -55,7 +55,7 @@ struct FoilContentCommandRouter {
         _ action: FoilAppPrimaryAction,
         bridge: FoilKeyboardBridge,
         audioCapture: AudioCaptureController,
-        transcription: TranscriptionController,
+        requestTranscription: () -> Void,
         refresh: () -> Void
     ) {
         switch action {
@@ -65,7 +65,7 @@ struct FoilContentCommandRouter {
             audioCapture.stopRecording()
             refresh()
         case .createTranscript, .retryTranscript:
-            Task { await transcription.transcribeLatestRecording(audioCapture.lastRecordingURL) }
+            requestTranscription()
         case .reset:
             bridge.reset()
             refresh()

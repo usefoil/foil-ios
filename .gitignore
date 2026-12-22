@@ -18,6 +18,8 @@ docs/goals/**/.goalbuddy-board/
 docs/goals/**/notes/visual/
 
 # Local automation caches
+__pycache__/
+*.pyc
 .playwright-cli/
 node_modules/
 

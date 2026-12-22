@@ -1,0 +1,66 @@
+import SwiftUI
+
+struct AudioLevelBars: View {
+    let level: UInt8
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(0..<5, id: \.self) { index in
+                Capsule().frame(width: 5, height: MicLevel.height(reduced ? 5 : level, index: index))
+            }
+        }
+        .foregroundStyle(.red)
+        .opacity(0.55 + Double(min(12, level)) * 0.0375)
+        .frame(height: 46)
+        .animation(reduced ? nil : .easeOut(duration: 0.13), value: level)
+        .accessibilityHidden(true)
+    }
+}
+
+struct KeyboardHandoffView: View {
+    let session: KeyboardMicSession
+    private var recording: Bool { session.status?.phase == .recording }
+    private var processing: Bool { session.status?.phase == .processing }
+    private var ready: Bool { session.status?.phase == .ready }
+
+    var body: some View {
+        VStack(spacing: 18) {
+            Spacer()
+            ZStack {
+                Circle().fill((recording ? Color.red : .teal).opacity(0.12))
+                if recording {
+                    AudioLevelBars(level: session.status?.level ?? 0)
+                } else if ready {
+                    Image(systemName: "mic.fill").font(.system(size: 48, weight: .medium))
+                        .foregroundStyle(.teal)
+                } else {
+                    ProgressView().controlSize(.large)
+                }
+            }
+            .frame(width: 112, height: 112)
+            .accessibilityHidden(true)
+            if ready {
+                Text("Mic ready").font(.largeTitle.bold())
+                    .accessibilityIdentifier("setup-session-ready")
+                Text("Swipe right along the bottom edge to go back. Then tap the mic to speak.")
+                    .font(.title3).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Image(systemName: "hand.draw").font(.title).foregroundStyle(.teal)
+                    .accessibilityHidden(true)
+            } else {
+                Text(recording ? "Listening" : processing ? "Transcribing…" : "Getting ready…")
+                    .font(.title.bold())
+            }
+            Spacer()
+            if session.status != nil {
+                Button("Turn off mic", role: .destructive) { session.end() }
+                    .buttonStyle(.bordered).controlSize(.large)
+                    .accessibilityIdentifier("setup-end-session")
+            }
+        }
+        .multilineTextAlignment(.center)
+        .padding(28)
+        .frame(maxWidth: .infinity)
+    }
+}

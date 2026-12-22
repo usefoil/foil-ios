@@ -1,0 +1,306 @@
+{
+  "device": "iPhone-preview",
+  "platform": "iOS",
+  "host": "Safari disposable field",
+  "source": "Mac synthetic speech over the air",
+  "units": {
+    "choice": "seconds, 0 indicates Manual",
+    "gap": "milliseconds",
+    "postPlaybackLevels": "[seconds after playback, level 0 to 12]"
+  },
+  "results": [
+    {
+      "stage": "dev",
+      "build": "44.1",
+      "passed": true,
+      "mode": "direct",
+      "choice": 0,
+      "gap": 11300,
+      "manualTap": true,
+      "playbackEndToInsertMs": 2896,
+      "wordMatch": true,
+      "freshInsert": true,
+      "inputEvents": 1,
+      "macMatches": 1,
+      "macElapsedMs": 223,
+      "wordCount": 14
+    },
+    {
+      "stage": "dev",
+      "build": "44.1",
+      "passed": true,
+      "mode": "direct",
+      "choice": 10,
+      "gap": 6000,
+      "manualTap": false,
+      "playbackEndToInsertMs": 10348,
+      "wordMatch": true,
+      "freshInsert": true,
+      "inputEvents": 1,
+      "macMatches": 1,
+      "macElapsedMs": 243,
+      "wordCount": 14
+    },
+    {
+      "stage": "dev",
+      "build": "44.1",
+      "passed": true,
+      "mode": "direct",
+      "choice": 2,
+      "gap": 0,
+      "manualTap": false,
+      "playbackEndToInsertMs": 2406,
+      "wordMatch": true,
+      "freshInsert": true,
+      "inputEvents": 1,
+      "macMatches": 1,
+      "macElapsedMs": 157,
+      "wordCount": 6
+    },
+    {
+      "stage": "dev",
+      "build": "44.1",
+      "passed": true,
+      "mode": "direct",
+      "choice": 5,
+      "gap": 3000,
+      "manualTap": false,
+      "playbackEndToInsertMs": 5163,
+      "wordMatch": true,
+      "freshInsert": true,
+      "inputEvents": 1,
+      "macMatches": 1,
+      "macElapsedMs": 230,
+      "wordCount": 14
+    },
+    {
+      "stage": "dev",
+      "build": "44.1",
+      "passed": true,
+      "mode": "session",
+      "choice": 0,
+      "gap": 11300,
+      "manualTap": true,
+      "playbackEndToInsertMs": 3147,
+      "wordMatch": true,
+      "freshInsert": true,
+      "inputEvents": 1,
+      "macMatches": 1,
+      "macElapsedMs": 245,
+      "wordCount": 14
+    },
+    {
+      "stage": "dev",
+      "build": "44.1",
+      "passed": true,
+      "mode": "session",
+      "choice": 10,
+      "gap": 6000,
+      "manualTap": false,
+      "playbackEndToInsertMs": 10311,
+      "wordMatch": true,
+      "freshInsert": true,
+      "inputEvents": 1,
+      "macMatches": 1,
+      "macElapsedMs": 248,
+      "wordCount": 14
+    },
+    {
+      "stage": "dev",
+      "build": "44.1",
+      "passed": true,
+      "mode": "session",
+      "choice": 2,
+      "gap": 0,
+      "manualTap": false,
+      "playbackEndToInsertMs": 1841,
+      "wordMatch": true,
+      "freshInsert": true,
+      "inputEvents": 1,
+      "macMatches": 1,
+      "macElapsedMs": 169,
+      "wordCount": 6
+    },
+    {
+      "stage": "dev",
+      "build": "44.1",
+      "passed": true,
+      "mode": "session",
+      "choice": 5,
+      "gap": 3000,
+      "manualTap": false,
+      "playbackEndToInsertMs": 5126,
+      "wordMatch": true,
+      "freshInsert": true,
+      "inputEvents": 1,
+      "macMatches": 1,
+      "macElapsedMs": 234,
+      "wordCount": 14
+    },
+    {
+      "stage": "early",
+      "build": "44.2",
+      "passed": true,
+      "mode": "direct",
+      "choice": 5,
+      "gap": 0,
+      "manualTap": true,
+      "playbackEndToInsertMs": 1823,
+      "wordMatch": true,
+      "freshInsert": true,
+      "inputEvents": 1,
+      "macMatches": 1,
+      "macElapsedMs": 159,
+      "wordCount": 6
+    },
+    {
+      "stage": "early",
+      "build": "44.2",
+      "passed": true,
+      "mode": "session",
+      "choice": 5,
+      "gap": 0,
+      "manualTap": true,
+      "playbackEndToInsertMs": 1917,
+      "wordMatch": true,
+      "freshInsert": true,
+      "inputEvents": 1,
+      "macMatches": 1,
+      "macElapsedMs": 151,
+      "wordCount": 6
+    },
+    {
+      "stage": "testflight",
+      "build": "45",
+      "passed": true,
+      "mode": "direct",
+      "choice": 5,
+      "gap": 3000,
+      "manualTap": false,
+      "playbackEndToInsertMs": 5149,
+      "wordMatch": true,
+      "freshInsert": true,
+      "inputEvents": 1,
+      "macMatches": 1,
+      "macElapsedMs": 251,
+      "wordCount": 14
+    },
+    {
+      "stage": "testflight",
+      "build": "45",
+      "passed": true,
+      "mode": "session",
+      "choice": 5,
+      "gap": 3000,
+      "manualTap": false,
+      "playbackEndToInsertMs": 10541,
+      "wordMatch": true,
+      "freshInsert": true,
+      "inputEvents": 1,
+      "macMatches": 1,
+      "macElapsedMs": 226,
+      "wordCount": 14
+    },
+    {
+      "stage": "repeat",
+      "build": "45",
+      "passed": false,
+      "mode": "session",
+      "choice": 5,
+      "gap": 3000,
+      "manualTap": true,
+      "playbackEndToInsertMs": 11877,
+      "wordMatch": false,
+      "freshInsert": true,
+      "inputEvents": 1,
+      "macMatches": 1,
+      "macElapsedMs": 246,
+      "wordCount": 14
+    },
+    {
+      "stage": "measured",
+      "build": "45",
+      "passed": true,
+      "mode": "session",
+      "choice": 5,
+      "gap": 3000,
+      "manualTap": false,
+      "playbackEndToInsertMs": 4981,
+      "wordMatch": true,
+      "freshInsert": true,
+      "inputEvents": 1,
+      "macMatches": 1,
+      "macElapsedMs": 225,
+      "wordCount": 14
+    },
+    {
+      "stage": "timed",
+      "build": "45",
+      "mode": "session",
+      "choice": 5,
+      "gap": 3000,
+      "manualTap": false,
+      "passed": false,
+      "wordMatch": null,
+      "wordCount": null,
+      "freshInsert": null,
+      "inputEvents": null,
+      "macMatches": 1,
+      "macElapsedMs": 248,
+      "playbackEndToInsertMs": null,
+      "recordingStartToSendMs": 21960,
+      "recordingStartToInsertionRequestMs": 22920,
+      "reason": "Timed out waiting for ready. Phone logged insertion request. Field not verified.",
+      "postPlaybackLevels": [
+        [
+          0.61,
+          0
+        ],
+        [
+          1.29,
+          1
+        ],
+        [
+          1.98,
+          0
+        ],
+        [
+          2.66,
+          3
+        ],
+        [
+          3.34,
+          0
+        ],
+        [
+          4.01,
+          1
+        ],
+        [
+          4.68,
+          0
+        ],
+        [
+          5.36,
+          0
+        ],
+        [
+          6.01,
+          1
+        ],
+        [
+          6.69,
+          0
+        ],
+        [
+          7.37,
+          0
+        ],
+        [
+          8.06,
+          6
+        ]
+      ]
+    }
+  ]
+}

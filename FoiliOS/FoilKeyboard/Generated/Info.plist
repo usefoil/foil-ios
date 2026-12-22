@@ -20,6 +20,10 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_foil-dict._tcp</string>
+	</array>
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionAttributes</key>
@@ -38,5 +42,9 @@
 		<key>NSExtensionPrincipalClass</key>
 		<string>$(PRODUCT_MODULE_NAME).KeyboardViewController</string>
 	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Foil Keyboard sends your dictation to your paired Mac over Wi-Fi.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Tap the mic to dictate directly to your paired Mac.</string>
 </dict>
 </plist>

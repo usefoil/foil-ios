@@ -9,7 +9,7 @@ import urllib.error
 from typing import Any
 
 from .common import HarnessError, http_json, http_text, run_command, sanitized_process_result, sha256_text, short_hash, write_json
-from .constants import DEVICE_NAME, HARNESS_SCRIPT, TEAM_ID, WDA_BUNDLE_ID, WDA_DESTINATION_ID, WDA_PROJECT
+from .constants import DEVICE_ID, DEVICE_NAME, HARNESS_SCRIPT, TEAM_ID, WDA_BUNDLE_ID, WDA_DESTINATION_ID, WDA_PROJECT
 
 
 def wda_ready(wda_url: str) -> tuple[bool, dict[str, Any]]:
@@ -24,10 +24,19 @@ def wda_ready(wda_url: str) -> tuple[bool, dict[str, Any]]:
 
 
 def parse_device_line(output: str, device_id: str) -> dict[str, Any]:
+    # Xcode 27 identifies the same preview device by its UDID instead of
+    # its older CoreDevice identifier. Only alias this known pair.
+    if device_id == DEVICE_ID and DEVICE_ID not in output:
+        device_id = WDA_DESTINATION_ID
     for line in output.splitlines():
         if device_id in line:
             parts = [part.strip() for part in re.split(r"\s{2,}", line.strip()) if part.strip()]
-            state = parts[3] if len(parts) > 3 else ""
+            # Newer devicectl prints a UDID and can leave the hostname empty.
+            # Match the state relative to the identifier, independent of column count.
+            index = next((i for i, part in enumerate(parts) if part.split()[0] == device_id), None)
+            if index is None:
+                continue
+            state = parts[index + 1] if index + 1 < len(parts) else ""
             return {
                 "present": True,
                 "rawLineSha256": short_hash(line),
@@ -131,6 +140,7 @@ def wda_command_lines() -> list[str]:
         "  -scheme WebDriverAgentRunner-nodebug \\",
         f"  -destination 'id={WDA_DESTINATION_ID}' \\",
         "  -configuration Debug \\",
+        "  IPHONEOS_DEPLOYMENT_TARGET=17.0 \\",
         f"  DEVELOPMENT_TEAM={TEAM_ID} \\",
         "  CODE_SIGN_STYLE=Automatic \\",
         f"  PRODUCT_BUNDLE_IDENTIFIER={WDA_BUNDLE_ID} \\",

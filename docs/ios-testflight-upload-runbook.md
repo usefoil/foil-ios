@@ -1,42 +1,17 @@
 # iOS TestFlight Upload Runbook
 
-This runbook starts where `docs/goals/ios-testflight-archive-readiness/`
-left off: the Foil iOS app can be archived and exported with correct
-version/build metadata, but App Store Connect/TestFlight upload still requires
-account authentication and an external upload command.
+See the [build 46 handoff](testflight-46.md) for upload status and the
+[build 37 handoff](testflight-37.md) for review copy and open decisions. This page documents packaging and the earlier
+upload procedure. A validation request transfers a package to Apple.
+An upload can distribute a build to testers automatically.
 
-## Current State
+## Account
 
-- `altool` is available through Xcode.
-- Standalone Transporter is not installed under `/Applications`.
-- App Store Connect API key authentication is configured locally via a private
-  key file under `~/.appstoreconnect/private_keys/`. Do not commit or print that
-  file.
-- App Store Connect has an iOS app record named `Foil Dictation` for bundle ID
-  `com.neonwatty.FoilIOS`, Apple ID `6777069277`, SKU `foil-ios-001`.
-- The first TestFlight upload succeeded on 2026-06-05 with delivery UUID
-  `b6ee56d7-a91a-4183-9552-0a725a77d46e`.
-- Apple reported the uploaded build as `VALID`, `APP_STORE_ELIGIBLE`,
-  `is-on-app-store-connect: true`, version `1`, min OS `17.0`.
-- Export compliance has been answered for the uploaded build:
-  `usesNonExemptEncryption: false`.
-- TestFlight build beta detail reports `internalBuildState:
-  READY_FOR_BETA_TESTING` and `externalBuildState:
-  READY_FOR_BETA_SUBMISSION`.
-- Internal beta group `Foil Internal Testers` exists and has build
-  `b6ee56d7-a91a-4183-9552-0a725a77d46e` attached.
-- No tester was added to that group yet because the account has multiple
-  existing beta-tester records, including duplicates, and the preview phone's
-  intended TestFlight Apple ID should be chosen explicitly.
-- The preview phone's App Store account was confirmed through WDA on the
-  physical device, and a fresh beta tester for that account was created directly
-  into `Foil Internal Testers`.
-- The internal group now has one tester in `INVITED` state.
-- `iPhone-preview` does not currently have TestFlight installed. Opening the
-  TestFlight App Store listing reached an Apple Account password prompt, so
-  installation requires human authentication on the phone.
-- Regenerate `/tmp` archive/export artifacts before a future upload because
-  those paths are ephemeral.
+- Foil Dictation, Apple ID `6777069277`, bundle `com.neonwatty.FoilIOS`.
+- On December 22, 2026 Apple received internal-only `0.1.0 (46)`. Use a new number for the next build.
+  One internal group has all-build access. Check distribution before uploading.
+- Keep credentials outside the repository. The upload and tester examples below
+  are separate actions. Check existing groups and testers before creating any.
 
 ## Required Authentication
 
@@ -82,85 +57,44 @@ Then commands can refer to:
 
 ## Regenerate Archive And IPA
 
-From repo root:
+Run from the iOS repo. Generate a new local directory for each candidate.
+Automatic provisioning can refresh profiles on the Apple developer team.
 
 ```bash
-rm -rf /tmp/FoilIOS-TestFlightReadiness.xcarchive \
-  /tmp/FoilIOS-TestFlightReadinessExport \
-  /tmp/FoilIOS-TestFlightReadiness-ExportOptions.plist
-
-/usr/libexec/PlistBuddy \
-  -c 'Clear dict' \
-  -c 'Add :method string app-store-connect' \
-  -c 'Add :teamID string B3A6AN2HA4' \
-  -c 'Add :signingStyle string automatic' \
-  -c 'Add :destination string export' \
-  /tmp/FoilIOS-TestFlightReadiness-ExportOptions.plist
-
-cd FoiliOS
-xcodebuild archive \
-  -project FoilIOS.xcodeproj \
-  -scheme FoilIOS \
-  -configuration Release \
-  -destination 'generic/platform=iOS' \
-  -archivePath /tmp/FoilIOS-TestFlightReadiness.xcarchive \
+set -e
+umask 077
+mkdir -p build
+out=$(mktemp -d "$PWD/build/TestFlight.XXXXXX")
+python3 - "$out/ExportOptions.plist" <<'PYEND'
+import plistlib, sys
+with open(sys.argv[1], "wb") as handle:
+    plistlib.dump(dict(method="app-store-connect", teamID="B3A6AN2HA4",
+                       destination="export", signingStyle="automatic",
+                       manageAppVersionAndBuildNumber=False, uploadSymbols=True,
+                       testFlightInternalTestingOnly=True), handle)
+PYEND
+(cd FoiliOS && xcodegen generate)
+xcodebuild archive -project FoiliOS/FoilIOS.xcodeproj -scheme FoilIOS \
+  -configuration Release -destination 'generic/platform=iOS' \
+  -archivePath "$out/Foil.xcarchive"
+xcodebuild -exportArchive -archivePath "$out/Foil.xcarchive" \
+  -exportPath "$out/export" -exportOptionsPlist "$out/ExportOptions.plist" \
   -allowProvisioningUpdates
-
-xcodebuild -exportArchive \
-  -archivePath /tmp/FoilIOS-TestFlightReadiness.xcarchive \
-  -exportPath /tmp/FoilIOS-TestFlightReadinessExport \
-  -exportOptionsPlist /tmp/FoilIOS-TestFlightReadiness-ExportOptions.plist \
-  -allowProvisioningUpdates
+ipa="$out/export/Foil iOS.ipa"
+python3 -B scripts/check-testflight.py "$ipa" --version 0.1.0 --build 46
 ```
 
-Expected IPA:
-
-```text
-/tmp/FoilIOS-TestFlightReadinessExport/Foil iOS.ipa
-```
-
-## Verify IPA Metadata Before Upload
-
-```bash
-rm -rf /tmp/FoilIOS-TestFlightReadinessIPA
-mkdir -p /tmp/FoilIOS-TestFlightReadinessIPA
-unzip -q '/tmp/FoilIOS-TestFlightReadinessExport/Foil iOS.ipa' \
-  -d /tmp/FoilIOS-TestFlightReadinessIPA
-
-/usr/libexec/PlistBuddy \
-  -c 'Print :CFBundleShortVersionString' \
-  '/tmp/FoilIOS-TestFlightReadinessIPA/Payload/Foil iOS.app/Info.plist'
-/usr/libexec/PlistBuddy \
-  -c 'Print :CFBundleVersion' \
-  '/tmp/FoilIOS-TestFlightReadinessIPA/Payload/Foil iOS.app/Info.plist'
-/usr/libexec/PlistBuddy \
-  -c 'Print :CFBundleShortVersionString' \
-  '/tmp/FoilIOS-TestFlightReadinessIPA/Payload/Foil iOS.app/PlugIns/Foil Keyboard.appex/Info.plist'
-/usr/libexec/PlistBuddy \
-  -c 'Print :CFBundleVersion' \
-  '/tmp/FoilIOS-TestFlightReadinessIPA/Payload/Foil iOS.app/PlugIns/Foil Keyboard.appex/Info.plist'
-```
-
-Expected values for the current source candidate:
-
-- app version `0.1.0`, build `13`
-- keyboard extension version `0.1.0`, build `13`
-- app plist has `CFBundleIconName` set to `AppIcon`
-- app bundle contains `AppIcon60x60@2x.png`, `AppIcon76x76@2x~ipad.png`, and
-  `Assets.car`
-
-The app icon check matters because App Store Connect validation previously
-failed with errors `90022`, `90023`, and `90713` when the IPA did not contain
-the required iPhone/iPad icon files or `CFBundleIconName`.
+The package check requires the distribution-signed app and keyboard, matching
+version and build, the shared App Group, privacy manifests, permission and
+background keys, the in-app policy, both icon sizes and shortcut metadata.
+The keyboard check for 46 requires the bundled WebKit recorder and permission keys, typing, keyboard switching and the session fallback. It verifies the pause picker in the containing app and the duration input in the recorder, and rejects the development launch link. This export is internal only.
+From build 39 onward, the verifier compares the rendered iPhone and iPad icons with the current catalog. Update the expected build with each release.
 
 ## Validate With API Key
 
 ```bash
-xcrun altool --validate-app \
-  -f '/tmp/FoilIOS-TestFlightReadinessExport/Foil iOS.ipa' \
-  --type ios \
-  --api-key <api_key_id> \
-  --api-issuer <issuer_id>
+xcrun altool --validate-app "$ipa" --type ios \
+  --api-key "$ASC_KEY_ID" --api-issuer "$ASC_ISSUER_ID" --output-format json
 ```
 
 ## Upload With API Key
@@ -169,7 +103,7 @@ Only run after validation succeeds and the build upload side effect is intended:
 
 ```bash
 xcrun altool --upload-app \
-  -f '/tmp/FoilIOS-TestFlightReadinessExport/Foil iOS.ipa' \
+  -f "$ipa" \
   --type ios \
   --api-key <api_key_id> \
   --api-issuer <issuer_id>
@@ -177,36 +111,30 @@ xcrun altool --upload-app \
 
 ## Check Uploaded Build Status
 
-Use the delivery UUID returned by upload:
+Use the delivery UUID returned by upload. Request plain text here. Xcode 27.3
+failed to serialize a processing rejection as JSON during the build 37 run.
+Check both build and import status. Neither an upload success message nor
+a successful process exit alone establishes that Apple processed the IPA.
 
 ```bash
 xcrun altool --build-status \
-  --delivery-id <delivery_uuid> \
-  --api-key <api_key_id> \
-  --api-issuer <issuer_id> \
-  --output-format json
+  --delivery-id "$DELIVERY_ID" \
+  --api-key "$ASC_KEY_ID" \
+  --api-issuer "$ASC_ISSUER_ID"
 ```
 
-## Clear Export Compliance
+[Apple permits reuse of a failed build number](https://developer.apple.com/help/app-store-connect/reference/app-uploads/build-upload-statuses/).
+Only retry after confirming a processing failure. Error 90626 on build 37
+required changing the Siri intent description. The local check now tests the
+description from the actual exported IPA.
 
-When App Store Connect reports `MISSING_EXPORT_COMPLIANCE`, set the build's
-non-exempt-encryption answer. Keep the JWT private and do not print the token.
+## Export compliance
 
-```bash
-curl -X PATCH \
-  -H "Authorization: Bearer <jwt>" \
-  -H "Content-Type: application/json" \
-  -d '{"data":{"type":"builds","id":"<build_id>","attributes":{"usesNonExemptEncryption":false}}}' \
-  "https://api.appstoreconnect.apple.com/v1/builds/<build_id>"
-```
+Review the shipping binary and use Apple's encryption questionnaire for
+this build. The earlier answer predates local pairing. Do not automatically
+reuse it. See the [build 37 handoff](testflight-37.md) for implementation details.
 
-Expected follow-up state for the Foil iOS build:
-
-- build `usesNonExemptEncryption: false`
-- beta detail `internalBuildState: READY_FOR_BETA_TESTING`
-- beta detail `externalBuildState: READY_FOR_BETA_SUBMISSION`
-
-## Internal TestFlight Group
+## Historical group and upload examples for build 1
 
 Create an internal group if none exists:
 
@@ -228,7 +156,7 @@ curl -X POST \
   "https://api.appstoreconnect.apple.com/v1/betaGroups/<group_id>/relationships/builds"
 ```
 
-Latest group receipt:
+Historical group receipt for build 1
 
 - group name: `Foil Internal Testers`
 - group ID: `bcca568d-167d-44cb-b952-a410e9c9e10f`
@@ -237,15 +165,11 @@ Latest group receipt:
 - group tester count: `1`
 - tester state: `INVITED`
 
-Next human action: install TestFlight on `iPhone-preview` by completing the
-Apple Account password prompt on the phone, then accept the Foil Dictation
-TestFlight invitation.
-
 ## Validate With Apple ID App Password
 
 ```bash
 xcrun altool --validate-app \
-  -f '/tmp/FoilIOS-TestFlightReadinessExport/Foil iOS.ipa' \
+  -f "$ipa" \
   --type ios \
   -u <apple_id_email> \
   -p @keychain:<keychain_item_name> \
@@ -258,14 +182,14 @@ Only run after validation succeeds and the build upload side effect is intended:
 
 ```bash
 xcrun altool --upload-app \
-  -f '/tmp/FoilIOS-TestFlightReadinessExport/Foil iOS.ipa' \
+  -f "$ipa" \
   --type ios \
   -u <apple_id_email> \
   -p @keychain:<keychain_item_name> \
   --provider-public-id <provider_public_id>
 ```
 
-## Latest Successful Receipt
+## Historical build 1 receipt
 
 Claim: Foil iOS can be validated and uploaded to App Store Connect/TestFlight
 from this machine.
@@ -301,6 +225,4 @@ Evidence:
   opening the TestFlight App Store listing reached an Apple Account password
   prompt.
 
-Residual risk / follow-up: App Store Connect/TestFlight may still require
-human authentication on `iPhone-preview` before TestFlight can be installed and
-the Foil Dictation invitation can be accepted.
+The original sign-in issue was resolved before the [build 37 installation](testflight-37.md).
