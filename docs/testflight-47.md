@@ -1,8 +1,12 @@
-# Foil Dictation 0.1.0 (47) · External TestFlight candidate
+# Foil Dictation 0.1.0 (47) · Public TestFlight beta
 
-Prepared December 22, 2026. Apple package validation passed. Upload, processing,
-Beta App Review and invitations are separate steps. This is a distribution
-change from [internal build 46](testflight-46.md). App and keyboard source are unchanged.
+[Join the iPhone beta](https://testflight.apple.com/join/uraQHmqj) in TestFlight. Apple approved build 47 for
+external testing. On December 23, 2026, the public link opened for the Foil
+iPhone Beta group with build 47 as its only build. The build expires March 22,
+2027. Add a new approved build to that group before expiration to keep the
+same invitation working.
+
+App and keyboard source are unchanged from [internal build 46](testflight-46.md).
 
 ## Beta app description
 
@@ -68,21 +72,14 @@ With Full Access off or without a Mac, test ordinary typing and the globe.
 - [x] 117 Release simulator tests, 21 recorder tests and 20 offline harness
   tests passed. Apple validation returned no errors. IPA SHA-256
   `0c7d0e25f9482877267d0b4da224a39fd63b06ef5b2feecc116bd0156d2e4a26`.
-- [ ] Check the Mac download in the review notes after public release. Do not
-  submit those notes while the link is unavailable. Verify the
-  [privacy policy](https://github.com/usefoil/foil-ios/blob/main/FoiliOS/FoilIOSApp/PrivacyPolicy.txt)
-  and [pairing guide](https://github.com/usefoil/foil/blob/main/docs/iphone-wifi-dictation.md).
-- [ ] Enter a monitored feedback email and reviewer contact (first name, last
-  name, phone and email) privately in App Store Connect. Add the description
-  and review notes above. Confirm the no-sign-in setting.
-- [ ] Confirm upload and internal distribution scope first. One internal group
-  has automatic access to all builds. Verify the checksum, upload the validated
-  IPA, check processing and external eligibility, and obtain the owner’s
-  export compliance answer for 47 if required.
+- [x] Verified the public [Mac release](https://github.com/usefoil/foil/releases/tag/v1.17.0),
+  its signed download, the pairing guide and the privacy policy.
+- [x] Saved the review contact, feedback address, description, test instructions
+  and no-sign-in review notes privately in App Store Connect.
+- [x] Apple processed the validated IPA as APP_STORE_ELIGIBLE. Confirmed the
+  owner-approved export compliance answer and approval for external testing.
+- [x] Enabled the public group link. An unauthenticated request returned the
+  Foil Dictation invitation and installation instructions.
 - [ ] Install the processed build on a test iPhone. Verify pairing, persistence,
   direct and session recording, cancellation and revocation with the signed
   Mac release. Device evidence from 46 covers that build only.
-- [ ] Create a private external group, add 47 and What to Test, and submit
-  for Beta App Review with automatic notification off. Keep invitations
-  separate until approved. Watch for reviewer questions about keyboard mic
-  access and background audio. Keep a public join link disabled.

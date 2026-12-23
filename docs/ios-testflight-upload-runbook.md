@@ -1,6 +1,6 @@
 # iOS TestFlight Upload Runbook
 
-See the [build 47 handoff](testflight-47.md) for external review copy and open decisions.
+See the [build 47 handoff](testflight-47.md) for external review copy and public beta status.
 The [build 46 handoff](testflight-46.md) covers the last internal distribution. This page documents packaging and the earlier
 upload procedure. A validation request transfers a package to Apple.
 An upload can distribute a build to testers automatically.
@@ -8,7 +8,7 @@ An upload can distribute a build to testers automatically.
 ## Account
 
 - Foil Dictation, Apple ID `6777069277`, bundle `com.neonwatty.FoilIOS`.
-- On December 22, 2026 Apple received internal-only `0.1.0 (46)`. Build 47 is reserved for external testing.
+- On December 22, 2026 Apple received internal-only `0.1.0 (46)`. Build 47 is the approved public beta. Use a new number for the next upload.
   One internal group has all-build access. Check distribution before uploading.
 - Keep credentials outside the repository. The upload and tester examples below
   are separate actions. Check existing groups and testers before creating any.
