@@ -148,9 +148,11 @@ struct MacSetupView: View {
             }
             .buttonStyle(.bordered)
             .accessibilityIdentifier("setup-end-session")
-            if let note = state.note { Text(note) }
+            if let warning = KeyboardMicChannel.warning(until: state.recordingDeadline, at: Date()) {
+                Text(warning).foregroundStyle(.orange)
+            } else if let note = state.note { Text(note) }
         } else {
-            Text("Tap the mic on Foil Keyboard to start. It stays ready for five minutes.")
+            Text("Start within five minutes. Dictate for up to ten minutes at a time.")
                 .font(.callout)
             Button("Start here instead", systemImage: "mic.fill") {
                 Task { await session.arm(provider: provider) }

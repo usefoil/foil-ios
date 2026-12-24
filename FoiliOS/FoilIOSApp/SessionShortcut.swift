@@ -64,7 +64,7 @@ final class FoilSceneDelegate: NSObject, UIWindowSceneDelegate {
 
 struct StartFoilSession: AppIntent {
     static let title: LocalizedStringResource = "Start Five-Minute Mic Session"
-    static let description = IntentDescription("Open Foil and keep the mic active for five minutes. Tap the keyboard mic to dictate using your paired computer.")
+    static let description = IntentDescription("Open Foil and tap the keyboard mic within five minutes. Each dictation can last up to ten minutes.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
     static var openAppWhenRun: Bool { true }
     // Xcode 16 lacks IntentModes even when the property is availability-gated.

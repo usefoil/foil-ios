@@ -23,7 +23,7 @@ button.recording:after { content:''; background:white; width:34px; height:34px; 
 'use strict';
 const button = document.querySelector('button');
 const post = (event, data = '') => window.webkit.messageHandlers.recorder.postMessage({event, data});
-// The native keyboard supplies only the duration, never pairing data.
+// The native keyboard supplies only recorder settings, never pairing data.
 const seconds = [0, 2, 5, 10].includes(window.foilPauseSeconds) ? window.foilPauseSeconds : 0;
 const tickMs = 50;
 const pauseTicks = seconds * 1000 / tickMs;
@@ -82,7 +82,7 @@ button.onclick = async () => {
     let sound = 0, quiet = 0, peak = 0, ticks = 0;
     let onset = 0, below = 0, voiced = 0;
     const chunks = [];
-    s.recorder = new MediaRecorder(stream, {mimeType:'audio/mp4', audioBitsPerSecond:64000});
+    s.recorder = new MediaRecorder(stream, {mimeType:'audio/mp4', audioBitsPerSecond:window.foilAudioBitRate});
     s.recorder.onerror = () => abort(s,'interrupted');
     s.recorder.ondataavailable = e => { if (active === s) chunks.push(e.data); };
     s.recorder.onstop = () => {
@@ -90,21 +90,31 @@ button.onclick = async () => {
       const clip = new Blob(chunks,{type:'audio/mp4'});
       if (!clip.size || clip.size > 4194304) return abort(s,'invalid');
       if (sound < 2) return abort(s,'silent');
+      // Bound the transient base64 copies in the memory-constrained extension.
+      const chunkSize = 192 * 1024;
+      let offset = 0;
       const reader = new FileReader();
       reader.onerror = () => abort(s,'invalid');
       reader.onload = () => {
         if (active !== s) return;
-        active = null;
-        post('audio', reader.result.split(',')[1]);
+        offset += chunkSize;
+        const data = reader.result.split(',')[1];
+        if (offset < clip.size) {
+          post('chunk', data);
+          reader.readAsDataURL(clip.slice(offset, offset + chunkSize));
+        } else {
+          active = null;
+          post('audio', data);
+        }
       };
-      reader.readAsDataURL(clip);
+      reader.readAsDataURL(clip.slice(0, chunkSize));
     };
     s.recorder.start();
     button.className = 'recording';
     button.setAttribute('aria-label','Stop recording');
     button.disabled = false;
     post('listening');
-    s.limit = setTimeout(() => finish(s), 60000);
+    s.limit = setTimeout(() => finish(s), window.foilClipMilliseconds);
     s.meter = setInterval(() => {
       meter.getFloatTimeDomainData(samples);
       let power = 0;

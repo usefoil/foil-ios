@@ -12,7 +12,7 @@ final class KeyboardMicSession {
     private let input: KeyboardAudioInput
     private let bridge = FoilKeyboardBridge()
     private var lastSeen = Date.distantPast
-    private var started = Date.distantPast
+    private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
     private var lastCommand: Date?
     private var polling: Task<Void, Never>?
     private var upload: Task<Void, Never>?
@@ -64,7 +64,7 @@ final class KeyboardMicSession {
             transcription = provider
             lastCommand = nil
             notice = nil
-            let state = KeyboardMicChannel.Status(session: UUID(), expires: now.addingTimeInterval(300),
+            let state = KeyboardMicChannel.Status(session: UUID(), expires: now.addingTimeInterval(KeyboardMicChannel.standby),
                                                   usesGroq: provider?.useMac == false, usesMac: provider?.useMac == true, pause: pause, stopAfterPause: pause != .manual, heartbeat: now)
             try channel.publish(state)
             status = state
@@ -88,7 +88,7 @@ final class KeyboardMicSession {
 
     func end(_ message: String = "Session ended. Microphone off.") {
         guard let status else { return }
-        if practicing, let request = status.request, bridge.load().dictationID == request {
+        if practicing, status.phase != .ready, let request = status.request, bridge.load().dictationID == request {
             bridge.reset()
         }
         if status.usesMac, status.phase == .recording, let request = status.request {
@@ -97,6 +97,7 @@ final class KeyboardMicSession {
         finishPractice()
         polling?.cancel()
         upload?.cancel()
+        endBackgroundTask()
         input.deactivate()
         channel.close()
         if status.phase == .processing, transcription?.macRetryURL == nil {
@@ -110,7 +111,7 @@ final class KeyboardMicSession {
 
     func tick(now: Date = Date()) {
         guard var state = status else { return }
-        guard now < state.expires, input.running else {
+        guard state.phase == .processing || (input.running && (state.phase == .recording || now < state.expires)) else {
             end("Session expired or interrupted. Tap the mic to restart.")
             return
         }
@@ -127,40 +128,32 @@ final class KeyboardMicSession {
                         try input.start(pause: state.effectivePause)
                         if state.usesMac { DictationTrail().record(.recording, command.request) }
                         lastSeen = now
-                        started = now
+                        state.recordingDeadline = now.addingTimeInterval(KeyboardMicChannel.clipLimit)
                         state.phase = .recording
                         state.note = nil
                     }
                 case .keepAlive:
                     lastSeen = now
                 case .cancel, .stop:
-                    let url = try input.finish()
-                    if command.action == .stop, let transcription {
-                        state.phase = .processing
-                        upload = Task { [weak self, usesMac = state.usesMac] in
-                            defer {
-                                if transcription.macRetryURL != url { try? FileManager.default.removeItem(at: url) }
-                            }
-                            guard !Task.isCancelled else { return }
-                            guard transcription.useMac == usesMac else {
-                                self?.end("Transcription destination changed. Clip discarded.")
-                                return
-                            }
-                            await transcription.transcribeLatestRecording(url, dictationID: command.request)
-                            guard !Task.isCancelled else { return }
-                            self?.finished(command.request)
-                        }
-                    } else {
-                        try FileManager.default.removeItem(at: url)
-                        if state.usesMac { DictationTrail().record(.discarded, command.request) }
-                        state.phase = .ready
-                        state.note = command.action == .cancel ? "Recording discarded." : "Test captured. Audio discarded."
-                    }
+                    try finishClip(&state, cancel: command.action == .cancel)
                 }
             }
-            if state.phase == .recording && (now.timeIntervalSince(lastSeen) > 3 || now.timeIntervalSince(started) >= 90) {
-                end("Keyboard disconnected or recording limit reached. Clip discarded.")
-                return
+            if state.phase == .recording {
+                guard now.timeIntervalSince(lastSeen) <= 3 else {
+                    end("Keyboard disconnected. Clip discarded.")
+                    return
+                }
+                if let deadline = state.recordingDeadline, now >= deadline {
+                    try finishClip(&state, cancel: false)
+                }
+            }
+            // Let a pending upload finish after standby expires, without leaving
+            // the microphone on or accepting a new recording.
+            if state.phase == .processing, now >= state.expires, input.running {
+                backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Finish dictation") { [weak self] in
+                    self?.endBackgroundTask()
+                }
+                input.deactivate()
             }
             state.level = state.phase == .recording ? input.level : nil
             state.pauseDetected = state.stopAfterPause && state.phase == .recording && input.pauseDetected
@@ -174,7 +167,41 @@ final class KeyboardMicSession {
         }
     }
 
+    private func endBackgroundTask() {
+        guard backgroundTask != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(backgroundTask)
+        backgroundTask = .invalid
+    }
+
+    private func finishClip(_ state: inout KeyboardMicChannel.Status, cancel: Bool) throws {
+        guard let request = state.request else { throw CocoaError(.fileReadUnknown) }
+        state.recordingDeadline = nil
+        let url = try input.finish()
+        if !cancel, let transcription {
+            state.phase = .processing
+            upload = Task { [weak self, usesMac = state.usesMac] in
+                defer {
+                    if transcription.macRetryURL != url { try? FileManager.default.removeItem(at: url) }
+                }
+                guard !Task.isCancelled else { return }
+                guard transcription.useMac == usesMac else {
+                    self?.end("Transcription destination changed. Clip discarded.")
+                    return
+                }
+                await transcription.transcribeLatestRecording(url, dictationID: request)
+                guard !Task.isCancelled else { return }
+                self?.finished(request)
+            }
+        } else {
+            try FileManager.default.removeItem(at: url)
+            if state.usesMac { DictationTrail().record(.discarded, request) }
+            state.phase = .ready
+            state.note = cancel ? "Recording discarded." : "Test captured. Audio discarded."
+        }
+    }
+
     private func finished(_ request: UUID) {
+        defer { endBackgroundTask() }
         guard var state = status, state.request == request else { return }
         if transcription?.macRetryURL != nil {
             end("Mac unavailable. Your clip is available for retry in Foil.")

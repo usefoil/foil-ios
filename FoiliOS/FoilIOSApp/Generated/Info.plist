@@ -44,7 +44,7 @@
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Foil connects to your paired Mac over Wi-Fi to transcribe dictation locally.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Foil uses your mic for dictation. During a five-minute session the mic stays active in other apps. Audio between dictations is discarded.</string>
+	<string>Foil uses your mic for dictation. The mic can stay ready across apps for five minutes. Recordings can continue for up to ten minutes each. Audio between dictations is discarded.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

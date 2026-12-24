@@ -24,7 +24,9 @@ privacy, and physical-device automation workflows.
 
 Manual is the default for both recording modes. Foil keeps any saved choice on
 this iPhone. For automatic stopping after 2, 5 or 10 seconds of quiet, go to
-**Setup & tools → Stop after pause**. Recording limits still apply.
+**Setup & tools → Stop after pause**. In the next build after TestFlight 47,
+both modes count down the last 30 seconds and automatically transcribe at
+ten minutes. The five-minute session window only limits when you can start.
 
 See [setup and review checks](docs/app-store-keyboard.md) for one-tap dictation
 and the optional five-minute session. The [prototype notes](docs/keyboard-mic-prototype.md)

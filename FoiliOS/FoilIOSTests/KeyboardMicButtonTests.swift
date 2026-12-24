@@ -217,11 +217,25 @@ final class KeyboardMicButtonTests: XCTestCase {
         XCTAssertEqual(channel.command()?.action, .stop)
     }
 
+    func testDirectWatchdogAllowsTenMinutesAndShowsFinalCountdown() {
+        let keyboard = TestKeyboard()
+        keyboard.directPhase = .recording
+        let start = Date()
+        keyboard.directSince = start
+        var title = "", hint = ""
+        for elapsed in [66, 569, 570, 599] {
+            XCTAssertTrue(keyboard.showDirectStatus(now: start.addingTimeInterval(Double(elapsed)), title: &title, hint: &hint))
+            XCTAssertEqual(title, "Listening")
+            if elapsed < 570 { XCTAssertFalse(hint.contains("Auto-stop")) }
+            else { XCTAssertEqual(hint, "Auto-stop in \(600 - elapsed)s") }
+        }
+    }
+
     func testOnlyUnchangedFieldGetsAutomaticInsertion() throws {
         let bridge = FoilKeyboardBridge()
         let channel = KeyboardMicChannel()
         defer { channel.close(); bridge.reset() }
-        for change in ["none", "selection", "document", "dismissal"] {
+        for change in ["none", "selection", "document", "dismissal", "timed", "timed-selection", "timed-dismissal", "timed-document", "new-session"] {
             bridge.reset()
             var state = KeyboardMicChannel.Status(session: UUID(), expires: Date().addingTimeInterval(300), usesGroq: true)
             try channel.publish(state)
@@ -241,21 +255,32 @@ final class KeyboardMicButtonTests: XCTestCase {
             state.phase = .recording
             try channel.publish(state)
             controller.refresh()
-            mic.sendActions(for: .touchUpInside)
-            XCTAssertEqual(channel.command()?.action, .stop)
+            let timed = change.hasPrefix("timed")
+            if timed {
+                state.recordingDeadline = Date().addingTimeInterval(20)
+                try channel.publish(state)
+                controller.refresh()
+                XCTAssertEqual(controller.detail.text, "Auto-stop in 20s")
+            } else {
+                mic.sendActions(for: .touchUpInside)
+                XCTAssertEqual(channel.command()?.action, .stop)
+            }
             switch change {
-            case "selection": controller.selectionWillChange(nil)
-            case "document": controller.field = UUID()
-            case "dismissal": controller.viewWillDisappear(false)
+            case "selection", "timed-selection": controller.selectionWillChange(nil)
+            case "document", "timed-document": controller.field = UUID()
+            case "dismissal", "timed-dismissal": controller.viewWillDisappear(false)
             default: break
             }
             bridge.complete(transcript: "Test", dictationID: command.request)
             state.phase = .ready
-            try channel.publish(state)
+            if timed { channel.close() }
+            else if change == "new-session" {
+                try channel.publish(.init(session: UUID(), expires: .distantFuture, usesGroq: true))
+            } else { try channel.publish(state) }
             controller.refresh()
             controller.refresh()
-            XCTAssertEqual(controller.insertions, change == "none" ? ["Test"] : [], change)
-            XCTAssertEqual(bridge.load().insertableTranscript(), change == "none" ? nil : "Test", change)
+            XCTAssertEqual(controller.insertions, (change == "none" || change == "timed") ? ["Test"] : [], change)
+            XCTAssertEqual(bridge.load().insertableTranscript(), (change == "none" || change == "timed") ? nil : "Test", change)
         }
     }
 

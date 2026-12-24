@@ -16,8 +16,8 @@ struct DictationPausePicker: View {
                 .accessibilityIdentifier("foil-dictation-pause")
             }
             Text(pause == .manual
-                 ? "Tap the mic again to finish. Recording limits still apply."
-                 : "Tap the mic again to finish sooner.")
+                 ? "Tap again to finish. Foil stops automatically at 10 minutes."
+                 : "Tap again to finish sooner. Each recording lasts up to 10 minutes.")
                 .font(.footnote).foregroundStyle(.secondary)
         }
         .padding(14)

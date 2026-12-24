@@ -20,7 +20,11 @@ final class KeyboardRecorder: NSObject, WKScriptMessageHandler, WKNavigationDele
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         config.userContentController.addUserScript(WKUserScript(
-            source: "window.foilPauseSeconds = \(pause.rawValue);",
+            source: """
+            window.foilPauseSeconds = \(pause.rawValue);
+            window.foilClipMilliseconds = \(Int(KeyboardMicChannel.clipLimit * 1000));
+            window.foilAudioBitRate = \(KeyboardMicChannel.audioBitRate);
+            """,
             injectionTime: .atDocumentStart, forMainFrameOnly: true))
         view = WKWebView(frame: .zero, configuration: config)
         super.init()

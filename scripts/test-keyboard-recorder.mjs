@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 const page = readFileSync(new URL('../FoiliOS/FoilKeyboard/Record.html', import.meta.url), 'utf8')
 const script = page.match(/<script>([\s\S]+?)<\/script>/)[1]
 
-function keyboard({ denied = false, pause } = {}) {
+function keyboard({ denied = false, pause, bytes = 7 } = {}) {
   const events = [], meter = []
   const button = { setAttribute() {} }
   const listeners = {}
@@ -17,18 +17,19 @@ function keyboard({ denied = false, pause } = {}) {
   const stream = { getAudioTracks: () => [track], getTracks: () => [track] }
   class MediaRecorder {
     static isTypeSupported(type) { return type === 'audio/mp4' }
+    constructor(stream, options) { state.bitRate = options.audioBitsPerSecond }
     start() { this.state = 'recording' }
     stop() {
       this.state = 'inactive'
       queueMicrotask(() => {
-        this.ondataavailable({ data: new Blob(['fixture']) })
+        this.ondataavailable({ data: new Blob([new Uint8Array(bytes)]) })
         this.onstop()
       })
     }
   }
   const context = {
     document: { querySelector: () => button, addEventListener },
-    window: { foilPauseSeconds: pause, MediaRecorder, addEventListener, webkit: { messageHandlers: {
+    window: { foilClipMilliseconds: 600000, foilAudioBitRate: 40000, foilPauseSeconds: pause, MediaRecorder, addEventListener, webkit: { messageHandlers: {
       recorder: { postMessage: ({ event, data }) => event === "level" ? meter.push(Number(data)) : events.push(event) }
     } } },
     navigator: { mediaDevices: { async getUserMedia(options) {
@@ -47,7 +48,7 @@ function keyboard({ denied = false, pause } = {}) {
     FileReader: class {
       readAsDataURL() { this.result = 'data:audio/mp4;base64,ZmFrZQ=='; this.onload() }
     },
-    setInterval(fn) { state.tick = fn }, setTimeout(fn) { state.limit = fn },
+    setInterval(fn) { state.tick = fn }, setTimeout(fn, ms) { state.limit = fn; state.limitMs = ms },
     clearInterval() { state.tick = () => {} }, clearTimeout() {}
   }
   runInNewContext(script, context)
@@ -195,6 +196,8 @@ test('second tap finishes immediately without waiting out the selected delay', a
 test('manual mode keeps the direct recording time limit', async () => {
   const k = keyboard({pause: 0})
   await k.button.onclick()
+  assert.equal(k.limitMs, 600000)
+  assert.equal(k.bitRate, 40000)
   k.sample(.05, 20)
   k.limit()
   await Promise.resolve()
@@ -256,3 +259,15 @@ for (const pause of [undefined, 99, null]) {
     assert.equal(k.events.filter(event => event === 'audio').length, 1)
   })
 }
+
+test('a long clip crosses the bridge in bounded pieces with one final audio event', async () => {
+  const k = keyboard({pause: 0, bytes: 4 * 1024 * 1024})
+  await k.button.onclick()
+  k.sample(.05, 20)
+  k.limit()
+  k.limit()
+  await Promise.resolve()
+  assert.equal(k.events.filter(x => x === 'chunk').length, 21)
+  assert.equal(k.events.filter(x => x === 'audio').length, 1)
+  assert.equal(k.events.at(-1), 'audio')
+})
