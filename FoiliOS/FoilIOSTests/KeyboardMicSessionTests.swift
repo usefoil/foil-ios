@@ -269,7 +269,7 @@ final class KeyboardMicSessionTests: XCTestCase {
         let channel = KeyboardMicChannel()
         let input = SyntheticInput()
         let session = KeyboardMicSession(channel: channel, input: input)
-        let provider = TranscriptionController(client: StubProvider(), environment: ["GROQ_API_KEY": "fixture"])
+        let provider = TranscriptionController(client: KeyboardSessionStubProvider(), environment: ["GROQ_API_KEY": "fixture"])
         session.begin(provider: provider)
         defer { session.end(); bridge.reset() }
         let state = try XCTUnwrap(channel.current())
@@ -299,18 +299,20 @@ final class SyntheticInput: KeyboardAudioInput {
     var running = false
     var pauseDetected = false
     var starts = 0
+    var finishes = 0
     let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     func activate() { running = true }
     private(set) var selectedPause: DictationPause?
     func start(pause: DictationPause) { selectedPause = pause; starts += 1 }
     func finish() throws -> URL {
+        finishes += 1
         try Data("fixture".utf8).write(to: url)
         return url
     }
     func deactivate() { running = false }
 }
 
-private struct StubProvider: FoilTranscriptionProviding {
+struct KeyboardSessionStubProvider: FoilTranscriptionProviding {
     func transcribe(audioFileURL: URL, apiKey: String) async throws -> String {
         XCTAssertEqual(try Data(contentsOf: audioFileURL), Data("fixture".utf8))
         return "Synthetic phrase"

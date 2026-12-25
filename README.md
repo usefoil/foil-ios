@@ -9,7 +9,7 @@ So run them on your Mac and dictate seamlessly from your iPhone.
 **[Join the iPhone beta](https://testflight.apple.com/join/uraQHmqj)** · [Download Foil for Mac](https://github.com/usefoil/foil/releases/latest) · [Pair your devices](https://github.com/usefoil/foil/blob/main/docs/iphone-wifi-dictation.md)
 
 Open the beta link on an iPhone running iOS 17 or later. Install TestFlight
-and Foil Dictation. For local transcription, run Foil for Mac 1.17.0 or later
+and Foil Dictation. For local transcription, run Foil for Mac 1.17.1 or later
 on the same private Wi-Fi network.
 
 Foil iOS pairs with Foil on your Mac for local dictation. Tap the microphone
@@ -24,7 +24,10 @@ privacy, and physical-device automation workflows.
 
 Manual is the default for both recording modes. Foil keeps any saved choice on
 this iPhone. For automatic stopping after 2, 5 or 10 seconds of quiet, go to
-**Setup & tools → Stop after pause**. Recording limits still apply.
+**Setup & tools → Stop after pause**. In [build 48](docs/testflight-48.md),
+both modes count down the last 30 seconds and automatically transcribe at
+ten minutes. The five-minute session window only limits when you can start.
+Update your Mac before recording longer clips. Earlier versions reject them.
 
 See [setup and review checks](docs/app-store-keyboard.md) for one-tap dictation
 and the optional five-minute session. The [prototype notes](docs/keyboard-mic-prototype.md)
@@ -36,7 +39,7 @@ cover earlier experiments.
 - Custom keyboard extension: `com.neonwatty.FoilIOS.Keyboard`
 - App Group: `group.com.neonwatty.FoilIOS`
 - Project generator: XcodeGen via `FoiliOS/project.yml`
-- [Public TestFlight beta 0.1.0 (47)](docs/testflight-47.md)
+- [Public TestFlight beta 0.1.0 (48)](docs/testflight-48.md)
 - [Internal TestFlight build 0.1.0 (46)](docs/testflight-46.md)
 
 The beta supports:

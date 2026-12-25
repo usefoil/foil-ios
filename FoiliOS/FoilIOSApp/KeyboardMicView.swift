@@ -64,13 +64,13 @@ struct KeyboardMicView: View {
             }
             if let state = session.status {
                 if state.phase == .recording { AudioLevelBars(level: state.level ?? 0) }
-                Text(state.note ?? (state.stopAfterPause
+                Text(KeyboardMicChannel.warning(until: state.recordingDeadline, at: Date()) ?? state.note ?? (state.stopAfterPause
                     ? "Tap the Foil keyboard mic and speak. Pause to finish, or tap stop."
                     : "Switch to a text field, select Foil Keyboard and tap the mic. Tap again to stop."))
             } else if blocked {
                 Text("Finish the current recording or insert or clear the last transcript first.")
             } else {
-                Text("Tap once to keep the mic active for five minutes, even outside Foil. Audio between dictations is discarded.")
+                Text("Start a dictation within five minutes. Each recording can last up to ten minutes. Audio between dictations is discarded.")
                 DictationPausePicker()
                 if provider != nil && !onMac {
                     Toggle("Transcribe with Groq", isOn: $useGroq)

@@ -16,6 +16,7 @@ class KeyboardViewController: UIInputViewController {
     let delete = UIButton(type: .system)
     private var refreshTimer: Timer?
     private var pending: KeyboardMicChannel.Command?
+    private var pendingUsesMac = false
     var target: KeyboardInsertionTarget?
     private var lastPulse = Date.distantPast
     private var lastHealth = Date.distantPast
@@ -36,6 +37,7 @@ class KeyboardViewController: UIInputViewController {
     var directPhase = DirectPhase.loading
     var directSince = Date()
     var directID: UUID?
+    var directAudio = Data()
     var transfer: Task<Void, Never>?
     #if DEBUG || FOIL_LOCAL_HANDOFF
     var sessionLink: UIView?
@@ -177,6 +179,7 @@ class KeyboardViewController: UIInputViewController {
         do {
             try channel.send(command)
             pending = command
+            pendingUsesMac = state.usesMac
             localError = nil
         } catch {
             target = nil
@@ -221,7 +224,20 @@ class KeyboardViewController: UIInputViewController {
         let state = access ? channel.current(at: now) : nil
         var snapshot = access ? bridge.load() : .initial
         if let command = pending {
-            if let state, state.session == command.session, state.request == command.request {
+            // A timed finish may close an expired standby session before our next
+            // refresh. Only the original request in the unchanged field may insert.
+            let sameRequest = state?.session == command.session && state?.request == command.request
+            if command.action != .cancel, snapshot.dictationID == command.request,
+               snapshot.insertableTranscript() != nil, state == nil || (sameRequest && state?.phase == .ready) {
+                pending = nil
+                if let target, let documentID, target.matches(snapshot, document: documentID),
+                   let text = bridge.consumeTranscriptForInsertion(matching: target.request) {
+                    deliver(text)
+                    if pendingUsesMac { DictationTrail().recordFromKeyboard(.insertion, target.request) }
+                    snapshot = bridge.load()
+                }
+                target = nil
+            } else if let state, sameRequest {
                 if target?.document != documentID { target = nil }
                 // The visible keyboard must still own this request before a pause
                 // can trigger the same stop and delivery path as a manual tap.
@@ -234,13 +250,6 @@ class KeyboardViewController: UIInputViewController {
                 }
                 if state.phase == .ready {
                     pending = nil
-                    if command.action == .stop, let target, let documentID,
-                       target.matches(snapshot, document: documentID),
-                       let text = bridge.consumeTranscriptForInsertion(matching: target.request) {
-                        deliver(text)
-                        if state.usesMac { DictationTrail().record(.insertion, target.request) }
-                        snapshot = bridge.load()
-                    }
                     target = nil
                 }
             } else if state?.session != command.session || now.timeIntervalSince(command.sent) >= 2 {
@@ -266,7 +275,7 @@ class KeyboardViewController: UIInputViewController {
         let available = access && state == nil && !ready && pending == nil
         if let request = sessionRequest, !available || !channel.isPending(request, at: now) { sessionRequest = nil }
         var title = "Start dictation"
-        var hint = localError ?? "Tap the mic, then switch to Foil. The mic stays on for 5 minutes."
+        var hint = localError ?? "Tap the mic, then switch to Foil. You’ll have 5 minutes to start."
         var enabled = available
         if directID != nil, target?.document != documentID { target = nil }
         if !available { stopDirect() }
@@ -277,7 +286,7 @@ class KeyboardViewController: UIInputViewController {
         let linkVisible = available && !direct && sessionRequest == nil
         sessionLink?.isHidden = !linkVisible
         mic.isHidden = linkVisible
-        if linkVisible { hint = "Tap to open Foil and activate the mic for 5 minutes." }
+        if linkVisible { hint = "Tap to open Foil. You’ll have 5 minutes to start." }
         #else
         mic.isHidden = direct
         #endif
@@ -306,7 +315,7 @@ class KeyboardViewController: UIInputViewController {
             case .recording:
                 enabled = pending?.action == .start && pending?.request == state.request
                 title = enabled ? "Listening" : "Stopping…"
-                hint = enabled ? state.finishHint : route
+                hint = enabled ? (KeyboardMicChannel.warning(until: state.recordingDeadline, at: now) ?? state.finishHint) : route
             case .processing:
                 title = "Transcribing…"
                 hint = target == nil ? "Use Insert latest when ready." : "Stay in this field to insert automatically."

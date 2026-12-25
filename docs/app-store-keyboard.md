@@ -1,4 +1,4 @@
-# Foil Keyboard · TestFlight 47 candidate
+# Foil Keyboard
 
 ## What to expect
 
@@ -21,7 +21,9 @@ In **Foil → Setup & tools → Stop after pause**, choose the pause length on e
 | Normal | 5 seconds of quiet |
 | Long | 10 seconds of quiet |
 
-Manual disables silence detection. The existing clip limits still apply. Direct recordings finish at 60 seconds. The session discards an unfinished clip at 90 seconds, on disconnection or when the session expires. Pause detection depends on the sound the microphone can hear.
+Manual disables silence detection. In [build 48](testflight-48.md), both modes show a countdown for the final 30 seconds and finish automatically at ten minutes. Stay in the field while Foil transcribes. The five-minute session window limits when you can start a clip. A clip already underway gets its own ten minutes. Dismissing the keyboard, losing contact or tapping Discard still cancels capture.
+
+In TestFlight 47, direct recordings finish at 60 seconds. The session discards an unfinished clip at 90 seconds or session expiry.
 
 ## Review decisions
 

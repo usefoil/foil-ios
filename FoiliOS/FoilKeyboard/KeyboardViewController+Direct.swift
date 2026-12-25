@@ -20,13 +20,14 @@ extension KeyboardViewController {
             hint = "Wait for Listening before speaking."
         case .recording:
             title = "Listening"
-            hint = recorder?.pause.hint ?? DictationPause.current.hint
+            hint = KeyboardMicChannel.warning(until: directSince.addingTimeInterval(KeyboardMicChannel.clipLimit), at: now)
+                ?? recorder?.pause.hint ?? DictationPause.current.hint
         case .finishing, .sending:
             title = "Transcribing…"
             hint = target == nil ? "Use Insert latest when ready." : "Stay in this field to insert automatically."
         }
         if (directPhase == .loading && elapsed > 6) || (directPhase == .starting && elapsed > 25)
-            || (directPhase == .recording && elapsed > 65) || (directPhase == .finishing && elapsed > 6) {
+            || (directPhase == .recording && elapsed > KeyboardMicChannel.clipLimit + 5) || (directPhase == .finishing && elapsed > 6) {
             useSession("Microphone unavailable. Start a Foil session.")
             return false
         }
@@ -65,6 +66,7 @@ extension KeyboardViewController {
         meter.display(nil)
         directID = nil
         target = nil
+        directAudio = Data()
         transfer?.cancel()
         transfer = nil
         recorderInstance = nil
@@ -117,11 +119,19 @@ extension KeyboardViewController {
         case "stopped" where directPhase == .recording:
             meter.display(nil)
             directPhase = .finishing
-        case "audio" where directPhase == .finishing:
-            guard let id = directID, stillApproved(mac),
-                  data.utf8.count <= (WiFiPipe.maxAudio + 2) / 3 * 4,
-                  let audio = Data(base64Encoded: data), (1...WiFiPipe.maxAudio).contains(audio.count)
-            else { useSession("Clip discarded. Check your Mac pairing."); return }
+        case "chunk" where directPhase == .finishing, "audio" where directPhase == .finishing:
+            guard data.utf8.count <= 256 * 1024,
+                  let part = Data(base64Encoded: data), !part.isEmpty,
+                  part.count <= WiFiPipe.maxAudio - directAudio.count
+            else { useSession("Couldn’t read recording. Try again."); return }
+            directAudio.append(part)
+            if event == "chunk" { return }
+            guard let id = directID, stillApproved(mac) else {
+                useSession("Clip discarded. Check your Mac pairing.")
+                return
+            }
+            let audio = directAudio
+            directAudio = Data()
             directPhase = .sending
             transfer = Task { [weak self] in
                 let transport = LocalMacTransport(mac: mac) { try await WiFiPipe.request($0, pairing: $1) }

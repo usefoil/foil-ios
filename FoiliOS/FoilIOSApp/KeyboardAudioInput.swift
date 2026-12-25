@@ -208,7 +208,8 @@ final class KeyboardClip: @unchecked Sendable {
             AVFormatIDKey: kAudioFormatMPEG4AAC,
             AVSampleRateKey: format.sampleRate,
             AVNumberOfChannelsKey: format.channelCount,
-            AVEncoderBitRateKey: 64000
+            AVEncoderBitRateKey: KeyboardMicChannel.audioBitRate,
+            AVEncoderBitRateStrategyKey: AVAudioBitRateStrategy_Constant
         ], commonFormat: format.commonFormat, interleaved: format.isInterleaved)
         lock.withLock {
             detector = KeyboardPauseDetector(pause: pause)

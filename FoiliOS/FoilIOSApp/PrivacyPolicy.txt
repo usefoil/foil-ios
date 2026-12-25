@@ -1,14 +1,14 @@
 Foil Dictation for iPhone
-December 21, 2026
+December 24, 2026
 
 Your choice of transcription service
 By default, Foil sends a finished dictation over encrypted Wi-Fi to the Mac you approve. Your Mac runs speech recognition locally and returns the text. Foil does not switch to a cloud service if your Mac becomes unavailable. Foil’s developer does not receive these recordings or transcripts.
 
 One-tap dictation
-Enabling one-tap dictation shares your approved Mac pairing with Foil Keyboard through the device-only Keychain. The visible keyboard microphone uses a bundled WebKit recorder. Recording starts only when you tap. Tap again to finish and send the clip to your Mac. Automatic modes also finish after the selected pause. Manual ignores pauses. Direct recordings finish at 60 seconds. A session discards an unfinished clip at 90 seconds or when the session ends. Tap Discard to cancel recording. Turn off Dictate in place in Setup & tools to remove keyboard access to the pairing.
+Enabling one-tap dictation shares your approved Mac pairing with Foil Keyboard through the device-only Keychain. The visible keyboard microphone uses a bundled WebKit recorder. Recording starts only when you tap. Tap again to finish and send the clip to your Mac. Automatic modes also finish after the selected pause. Manual ignores pauses. In either mode, Foil warns you with 30 seconds left and sends the recording for transcription at ten minutes. Tap Discard to cancel recording. Turn off Dictate in place in Setup & tools to remove keyboard access to the pairing.
 
 Optional sessions and camera
-For the optional five-minute session, choose Use app on the keyboard and switch to Foil within 20 seconds. Foil keeps the mic active across apps and discards audio between dictations. Tap the ready keyboard mic to record a clip. Choose Turn off mic in Foil to end the session early. The camera reads pairing QR codes on your device. Foil does not save camera images.
+For the optional five-minute session, choose Use app on the keyboard and switch to Foil within 20 seconds. Foil keeps the mic active across apps and discards audio between dictations. Tap the ready keyboard mic within five minutes to start a clip. A recording already in progress can finish after this window closes. Choose Turn off mic in Foil to end the session early. The camera reads pairing QR codes on your device. Foil does not save camera images.
 
 Keyboard and Full Access
 Full Access lets the keyboard exchange commands, status and transcript text with Foil on this device. Ordinary typing works without Full Access. Foil does not send your typed keys or surrounding text for transcription. The keyboard checks which field is active to avoid inserting text in the wrong place. Once you insert text, the receiving app controls its storage and sharing.

@@ -51,6 +51,9 @@ struct KeyboardHandoffView: View {
             } else {
                 Text(recording ? "Listening" : processing ? "Transcribing…" : "Getting ready…")
                     .font(.title.bold())
+                if let warning = KeyboardMicChannel.warning(until: session.status?.recordingDeadline, at: Date()) {
+                    Text(warning).foregroundStyle(.orange)
+                }
             }
             Spacer()
             if session.status != nil {

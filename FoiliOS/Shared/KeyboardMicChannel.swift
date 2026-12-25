@@ -3,6 +3,19 @@ import Foundation
 // Only the app publishes status. Only the visible keyboard sends commands.
 // No samples, text, credentials or host document IDs cross this channel.
 struct KeyboardMicChannel {
+    // Five minutes to start a clip. Once started, each clip has its own deadline.
+    static let standby: TimeInterval = 300
+    static let clipLimit: TimeInterval = 600
+    // Allow room for AAC packet tables and MP4 framing below the Mac's 4 MiB cap.
+    static let audioBitRate = 40_000
+
+    static func warning(until deadline: Date?, at now: Date) -> String? {
+        guard let deadline else { return nil }
+        let seconds = deadline.timeIntervalSince(now)
+        guard seconds <= 30 else { return nil }
+        return seconds > 0 ? "Auto-stop in \(Int(ceil(seconds)))s" : "Finishing…"
+    }
+
     // A user tap authorizes one short-lived request to prepare the mic.
     // It never authorizes starting a clip or inserting into the old field.
     struct SessionRequest: Codable, Equatable {
@@ -51,6 +64,7 @@ struct KeyboardMicChannel {
         // Older sessions can explicitly request automatic stopping without a duration.
         var effectivePause: DictationPause { stopAfterPause ? (pause ?? .normal) : .manual }
         var finishHint: String { effectivePause.hint }
+        var recordingDeadline: Date?
         var pauseDetected = false
         var level: UInt8? // One transient meter value, present only while capturing a clip.
         var phase: Phase = .ready
@@ -59,7 +73,7 @@ struct KeyboardMicChannel {
         var heartbeat = Date()
 
         func isLive(at now: Date) -> Bool {
-            now < expires && (0..<3).contains(now.timeIntervalSince(heartbeat))
+            (phase != .ready || now < expires) && (0..<3).contains(now.timeIntervalSince(heartbeat))
         }
     }
 
@@ -71,10 +85,10 @@ struct KeyboardMicChannel {
         var sent = Date()
 
         func applies(to state: Status, at now: Date) -> Bool {
-            guard session == state.session, now < state.expires,
+            guard session == state.session,
                   (0..<2).contains(now.timeIntervalSince(sent)) else { return false }
             switch action {
-            case .start: return state.phase == .ready && state.request != request
+            case .start: return now < state.expires && state.phase == .ready && state.request != request
             default: return state.phase == .recording && state.request == request
             }
         }
