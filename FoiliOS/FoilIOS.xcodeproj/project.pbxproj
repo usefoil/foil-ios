@@ -35,6 +35,7 @@
 		31E3AA8EC5FCCA128DC5FD10 /* SessionShortcutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 940AB4EB795DD52C87AF292F /* SessionShortcutTests.swift */; };
 		3485008D5F1F57FDCD4B0FB0 /* FoilDictationLoopKeyboardPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 158AE50CF5C09E560A6C13A2 /* FoilDictationLoopKeyboardPresenter.swift */; };
 		38F70A84D94F2DFA37B95199 /* MacConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EACFE2C4A363C4DA335367B /* MacConnection.swift */; };
+		3BABE3F5C4AFB75E87E18693 /* KeyboardRecordingLimitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BA26522E3F07C05B35792CA /* KeyboardRecordingLimitTests.swift */; };
 		407D54E2E86FD06A6015AFE4 /* FoilDictationLoopPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C101F2BCE2DE49E0CF59FE9 /* FoilDictationLoopPresenter.swift */; };
 		4230AB51E6A57C792FDB7607 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 45B47A071164E51D74185756 /* PrivacyInfo.xcprivacy */; };
 		42D440FE1FD1E9AB6A49E75D /* KeyboardAudioInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03CE687D73183E7171254D19 /* KeyboardAudioInput.swift */; };
@@ -155,6 +156,7 @@
 		268ED96A1069398E9D573385 /* FoilTranscriptQualityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoilTranscriptQualityTests.swift; sourceTree = "<group>"; };
 		29E921DF6C7D649B9D966827 /* TestFlightReadinessTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestFlightReadinessTests.swift; sourceTree = "<group>"; };
 		2B88D14BF12232A100D1600C /* KeyboardMicChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardMicChannel.swift; sourceTree = "<group>"; };
+		2BA26522E3F07C05B35792CA /* KeyboardRecordingLimitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardRecordingLimitTests.swift; sourceTree = "<group>"; };
 		3317D985B3CD9D1E95C0C019 /* KeyboardRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardRecorder.swift; sourceTree = "<group>"; };
 		34F1FD0D3B002A52B5464124 /* MacInvitationScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacInvitationScanner.swift; sourceTree = "<group>"; };
 		3583EEDEF91366197D5835CE /* FoilTranscriptionClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoilTranscriptionClientTests.swift; sourceTree = "<group>"; };
@@ -260,6 +262,7 @@
 				144B37F7871251BE37E244AD /* KeyboardMicButtonTests.swift */,
 				ED7067A71FA97D17C50887FE /* KeyboardMicSessionTests.swift */,
 				786E7835A007A9AFF4FBB894 /* KeyboardPauseDetectorTests.swift */,
+				2BA26522E3F07C05B35792CA /* KeyboardRecordingLimitTests.swift */,
 				69CE3F968CCAAFB72470227A /* MicLevelTests.swift */,
 				940AB4EB795DD52C87AF292F /* SessionShortcutTests.swift */,
 				29E921DF6C7D649B9D966827 /* TestFlightReadinessTests.swift */,
@@ -565,6 +568,7 @@
 				654B4D6C05C7B293B9B795DB /* KeyboardMicSessionTests.swift in Sources */,
 				9CA80117A4F0F0F40C8D38C0 /* KeyboardPauseDetectorTests.swift in Sources */,
 				21FECB14BB5EA29A2F55BF90 /* KeyboardRecorder.swift in Sources */,
+				3BABE3F5C4AFB75E87E18693 /* KeyboardRecordingLimitTests.swift in Sources */,
 				DBA6C1B907773E644E5D0386 /* KeyboardViewController+Direct.swift in Sources */,
 				0C1A08E02CAA257B959A4FBB /* KeyboardViewController+Layout.swift in Sources */,
 				151C6D85E68F2279FC65A071 /* KeyboardViewController.swift in Sources */,
@@ -654,7 +658,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 47;
+				CURRENT_PROJECT_VERSION = 48;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = B3A6AN2HA4;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -715,7 +719,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 47;
+				CURRENT_PROJECT_VERSION = 48;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = B3A6AN2HA4;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -837,7 +841,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 47.1;
+				CURRENT_PROJECT_VERSION = 48.1;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = B3A6AN2HA4;
 				ENABLE_NS_ASSERTIONS = NO;
