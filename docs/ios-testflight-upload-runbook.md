@@ -8,7 +8,7 @@ An upload can distribute a build to testers automatically.
 ## Account
 
 - Foil Dictation, Apple ID `6777069277`, bundle `com.neonwatty.FoilIOS`.
-- On December 22, 2026 Apple received internal-only `0.1.0 (46)`. Build 47 is the approved public beta. Use a new number for the next upload.
+- On December 22, 2026 Apple received internal-only `0.1.0 (46)`. Build 48 joined the approved public beta on December 25, 2026. Use a new number for the next upload.
   One internal group has all-build access. Check distribution before uploading.
 - Keep credentials outside the repository. The upload and tester examples below
   are separate actions. Check existing groups and testers before creating any.

@@ -39,7 +39,7 @@ cover earlier experiments.
 - Custom keyboard extension: `com.neonwatty.FoilIOS.Keyboard`
 - App Group: `group.com.neonwatty.FoilIOS`
 - Project generator: XcodeGen via `FoiliOS/project.yml`
-- [Public TestFlight beta 0.1.0 (47)](docs/testflight-47.md)
+- [Public TestFlight beta 0.1.0 (48)](docs/testflight-48.md)
 - [Internal TestFlight build 0.1.0 (46)](docs/testflight-46.md)
 
 The beta supports:

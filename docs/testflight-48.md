@@ -2,6 +2,8 @@
 
 [Join the public beta](https://testflight.apple.com/join/uraQHmqj) · [Set up your Mac](https://foil.neonwatty.com/docs/iphone/)
 
+Apple approved 0.1.0 (48) for external testing on December 25, 2026. App Store Connect confirmed the signed upload and import as valid, external eligibility, and membership in the public Foil iPhone Beta group alongside build 47. The invitation opened without signing in and offered View in TestFlight. Build 48 expires March 25, 2027.
+
 ## Beta app description
 
 Dictate on your iPhone using the local Whisper model on your Mac. Pair once with a QR code. Choose Foil Keyboard in a text field, tap the mic to speak and tap again to insert your words. Your Mac transcribes over encrypted Wi-Fi.
