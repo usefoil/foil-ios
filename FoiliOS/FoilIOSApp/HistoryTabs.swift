@@ -36,21 +36,30 @@ struct HistoryTabs: View {
     @State private var loading: Task<Void, Never>?
     @State private var storageError = false
     @State private var copied: UUID?
+    @State private var recovered: UUID?
+    private var accent: Color {
+        appearance == .dark ? .mint : Color(red: 0, green: 0.44, blue: 0.4)
+    }
     private var store: DictationHistory { provider.history }
 
     var body: some View {
         tabs
-            .tint(appearance == .dark ? .mint : Color(red: 0, green: 0.44, blue: 0.4))
+            .tint(accent)
             .sheet(item: $sheet) { selection in
                 switch selection {
                 case .transcript(let entry, let pending):
                     TranscriptSheet(entry: entry, pending: pending, copy: { copy(entry) },
                         keep: { dismissed = entry.id.uuidString },
                         delete: { try store.delete(entry.id); reload() })
-                        .presentationDetents(textSize.isAccessibilitySize || contents.clips.count > 1 ? [.large] : [.medium, .large])
+                        .tint(accent)
+                        .presentationDetents(textSize.isAccessibilitySize ? [.large] : [.medium, .large])
                         .presentationDragIndicator(.visible)
                 case .recovery(let clip):
-                    RecoverySheet(provider: provider, clips: contents.clips, initial: clip, refresh: reload)
+                    RecoverySheet(provider: provider, clips: contents.clips, initial: clip) { id in
+                        recovered = id
+                        reload()
+                    }
+                        .tint(accent)
                         .presentationDetents(textSize.isAccessibilitySize || contents.clips.count > 1 ? [.large] : [.medium, .large])
                         .presentationDragIndicator(.visible)
                 }
@@ -102,7 +111,14 @@ struct HistoryTabs: View {
 
     private var history: some View {
         NavigationStack {
-            transcriptList(contents.entries)
+            ScrollViewReader { proxy in
+                transcriptList(contents.entries)
+                    .onChange(of: contents.entries.first?.id) { _, id in
+                        guard let id, id == recovered else { return }
+                        withAnimation(reduceMotion ? nil : .snappy) { proxy.scrollTo(id, anchor: .top) }
+                        UIAccessibility.post(notification: .announcement, argument: "Dictation recovered")
+                    }
+            }
                 .navigationTitle("History")
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -138,6 +154,9 @@ struct HistoryTabs: View {
                         HStack {
                             Button { sheet = .transcript(entry, pending: false) } label: {
                                 VStack(alignment: .leading, spacing: 5) {
+                                    if recovered == entry.id {
+                                        Label("Recovered", systemImage: "checkmark.circle").font(.caption).foregroundStyle(.tint)
+                                    }
                                     Text(entry.text).lineLimit(3).foregroundStyle(.primary).privacySensitive()
                                     Text(entry.date, style: .time).font(.caption).foregroundStyle(.secondary)
                                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
@@ -147,7 +166,7 @@ struct HistoryTabs: View {
                                     .contentTransition(.symbolEffect(.replace))
                                     .frame(width: 44, height: 44)
                             }.buttonStyle(.borderless).accessibilityLabel(copied == entry.id ? "Copied" : "Copy text")
-                        }.padding(.vertical, 5)
+                        }.padding(.vertical, 5).id(entry.id)
                     }
                 }
             }
@@ -312,7 +331,8 @@ struct HistoryTabs: View {
     }
 
     private func copy(_ entry: DictationHistory.Entry) {
-        UIPasteboard.general.string = entry.text
+        UIPasteboard.general.setItems([["public.utf8-plain-text": entry.text]], options: [.localOnly: true])
+        UIAccessibility.post(notification: .announcement, argument: "Copied")
         if snapshot.dictationID == entry.id { dismissed = entry.id.uuidString }
         withAnimation(reduceMotion ? nil : .default) { copied = entry.id }
     }

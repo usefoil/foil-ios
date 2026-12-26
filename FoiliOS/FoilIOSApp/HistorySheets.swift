@@ -51,7 +51,7 @@ struct RecoverySheet: View {
     private var clip: DictationHistory.Clip {
         clips.first { $0.id == selectedID } ?? clips.first { $0.id == initial.id } ?? clips.first ?? initial
     }
-    let refresh: () -> Void
+    let refresh: (UUID?) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var confirming = false
     @State private var working = false
@@ -109,7 +109,7 @@ struct RecoverySheet: View {
                         .alert("Discard this recording?", isPresented: $confirming) {
                             Button("Cancel", role: .cancel) {}
                             Button("Discard", role: .destructive) {
-                                do { try provider.history.discard(clip); refresh(); dismiss() }
+                                do { try provider.history.discard(clip); refresh(nil); dismiss() }
                                 catch { problem = "Couldn’t discard this recording." }
                             }
                         }
@@ -133,8 +133,9 @@ struct RecoverySheet: View {
         problem = nil
         do {
             if connected {
-                try await provider.retryMac(clip)
-                refresh()
+                let selected = clip
+                try await provider.retryMac(selected)
+                refresh(selected.id)
                 dismiss()
             } else {
                 try await provider.verifyMac()
