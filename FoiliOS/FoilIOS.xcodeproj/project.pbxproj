@@ -18,7 +18,9 @@
 		14069A11EB912D2D611731D8 /* FoilSetupReadinessPresentationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72446688DF9EA9563AC5B07A /* FoilSetupReadinessPresentationTests.swift */; };
 		151C6D85E68F2279FC65A071 /* KeyboardViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8DED6D0B2DB4D4A56CBCC4C /* KeyboardViewController.swift */; };
 		162A7461C78BF47F7EB0C0C4 /* DictationPausePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = F48D4970FAF158F3C2FB6D13 /* DictationPausePicker.swift */; };
+		1807748FD75F725E8BA89FC1 /* ThumbControlsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A50721BABF172932B8875559 /* ThumbControlsTests.swift */; };
 		18220E36CFFBE3A0720AD09E /* KeyboardViewController+Direct.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE63851548E170DA30766AC4 /* KeyboardViewController+Direct.swift */; };
+		19932E51C076053244385510 /* ThumbControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EFD57F5168D1E3238711A44 /* ThumbControls.swift */; };
 		1CEB3F289D950FC84121DD95 /* TypingKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4715ABF57CC247C9A4F2BB38 /* TypingKeys.swift */; };
 		1D2B410EDA42F09012974E5C /* FoilProviderFailurePresentationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 517B99BD6F16C11BEB5B6507 /* FoilProviderFailurePresentationTests.swift */; };
 		1ECB161F778954140ACE5716 /* DictationHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEED2D89ADB361697FC155BF /* DictationHistory.swift */; };
@@ -42,6 +44,7 @@
 		42870BA5659CB970B23DA9EA /* DictationHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEED2D89ADB361697FC155BF /* DictationHistory.swift */; };
 		42D440FE1FD1E9AB6A49E75D /* KeyboardAudioInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03CE687D73183E7171254D19 /* KeyboardAudioInput.swift */; };
 		43FEF9B62D005DAA23E2AED0 /* FoilContentRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83964545F4D98BE890E4B79D /* FoilContentRows.swift */; };
+		469250099FC357DDFC11AFBF /* ThumbControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EFD57F5168D1E3238711A44 /* ThumbControls.swift */; };
 		4AAE3B322F4DAB161951B0DC /* FoilDictationLoopPresentationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 243E8B108679282C050F860F /* FoilDictationLoopPresentationTests.swift */; };
 		4AC314D95DEBA3047166C0F8 /* FoilTranscriptionClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3583EEDEF91366197D5835CE /* FoilTranscriptionClientTests.swift */; };
 		4BDAF84D0AD345CAD6BDC7CD /* FoilDictationLoopKeyboardPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 158AE50CF5C09E560A6C13A2 /* FoilDictationLoopKeyboardPresenter.swift */; };
@@ -194,6 +197,7 @@
 		83964545F4D98BE890E4B79D /* FoilContentRows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoilContentRows.swift; sourceTree = "<group>"; };
 		83AB451FE990B167DFC3C540 /* FoilIOSTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = FoilIOSTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		8C33348C9DED3AC6FA4137E9 /* MacDictationTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacDictationTransport.swift; sourceTree = "<group>"; };
+		8EFD57F5168D1E3238711A44 /* ThumbControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThumbControls.swift; sourceTree = "<group>"; };
 		90149F532FBDA5A302EC0D88 /* DictationTrailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationTrailView.swift; sourceTree = "<group>"; };
 		904D81DB3B8F85BDD2BCA0C1 /* FoilIOSConstants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoilIOSConstants.swift; sourceTree = "<group>"; };
 		915020B5593337A0839E0332 /* FoilTranscriptReviewPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoilTranscriptReviewPanel.swift; sourceTree = "<group>"; };
@@ -202,6 +206,7 @@
 		9AD32CF7B7F59ECB977BA88C /* DictationHistoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationHistoryTests.swift; sourceTree = "<group>"; };
 		9C3339B67E16E9D91B0D3263 /* FoilKeyboard.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FoilKeyboard.entitlements; sourceTree = "<group>"; };
 		9DED6CEE6AF9441695A05E72 /* MacPairingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPairingView.swift; sourceTree = "<group>"; };
+		A50721BABF172932B8875559 /* ThumbControlsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThumbControlsTests.swift; sourceTree = "<group>"; };
 		A8F5075218D534E3435C1283 /* DictationPause.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationPause.swift; sourceTree = "<group>"; };
 		AC574AC144BA7F61AAA6B60E /* FoilKeyboardBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoilKeyboardBridge.swift; sourceTree = "<group>"; };
 		AD0EA7F4171E7F7D187B0CB0 /* FoilDictationLoopAppPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoilDictationLoopAppPresenter.swift; sourceTree = "<group>"; };
@@ -276,6 +281,7 @@
 				69CE3F968CCAAFB72470227A /* MicLevelTests.swift */,
 				940AB4EB795DD52C87AF292F /* SessionShortcutTests.swift */,
 				29E921DF6C7D649B9D966827 /* TestFlightReadinessTests.swift */,
+				A50721BABF172932B8875559 /* ThumbControlsTests.swift */,
 			);
 			path = FoilIOSTests;
 			sourceTree = "<group>";
@@ -364,6 +370,7 @@
 				BE63851548E170DA30766AC4 /* KeyboardViewController+Direct.swift */,
 				6A6ECDFABFCA5512A87B6C2F /* KeyboardViewController+Layout.swift */,
 				4EA41EF8E385D893FDB37EDE /* Record.html */,
+				8EFD57F5168D1E3238711A44 /* ThumbControls.swift */,
 				4715ABF57CC247C9A4F2BB38 /* TypingKeys.swift */,
 				E1A928FC1DCA871CC1C88FD8 /* Generated */,
 			);
@@ -592,6 +599,8 @@
 				2454E31367C588A7D83761B4 /* MicLevelTests.swift in Sources */,
 				31E3AA8EC5FCCA128DC5FD10 /* SessionShortcutTests.swift in Sources */,
 				C0A66C5E3F41C53AD5CD2D0B /* TestFlightReadinessTests.swift in Sources */,
+				469250099FC357DDFC11AFBF /* ThumbControls.swift in Sources */,
+				1807748FD75F725E8BA89FC1 /* ThumbControlsTests.swift in Sources */,
 				6CC6990EAF009B861CC16B42 /* TypingKeys.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -620,6 +629,7 @@
 				38F70A84D94F2DFA37B95199 /* MacConnection.swift in Sources */,
 				2865CBD80C5D1E9E36BD6588 /* MacDictationTransport.swift in Sources */,
 				D3508E10549F0B1967735A9B /* MicLevel.swift in Sources */,
+				19932E51C076053244385510 /* ThumbControls.swift in Sources */,
 				1CEB3F289D950FC84121DD95 /* TypingKeys.swift in Sources */,
 				2F488B80BDE1C98AD165D11C /* WiFiDictationWire.swift in Sources */,
 			);

@@ -112,6 +112,7 @@ targets:
     sources:
       - path: FoilIOSTests
       - path: FoilKeyboard/TypingKeys.swift
+      - path: FoilKeyboard/ThumbControls.swift
       - path: FoilKeyboard/KeyboardViewController.swift
       - path: FoilKeyboard/KeyboardViewController+Layout.swift
       - path: FoilKeyboard/KeyboardViewController+Direct.swift

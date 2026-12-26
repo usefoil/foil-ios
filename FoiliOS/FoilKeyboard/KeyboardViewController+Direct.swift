@@ -14,7 +14,8 @@ extension KeyboardViewController {
             hint = "Mac over Wi-Fi"
         case .ready:
             title = "Tap to dictate"
-            hint = directMessage ?? recorder?.pause.hint ?? DictationPause.current.hint
+            let pause = recorder?.pause ?? DictationPause.current
+            hint = directMessage ?? (pause == .manual ? "Mac over Wi-Fi" : pause.hint)
         case .starting:
             title = "Starting microphone…"
             hint = "Wait for Listening before speaking."
@@ -76,6 +77,7 @@ extension KeyboardViewController {
 
     @objc func selectSession() {
         guard directID == nil else { return }
+        thumb.closePanel()
         useSession(nil)
         #if !DEBUG && !FOIL_LOCAL_HANDOFF
         _ = prepareSession(manual: true)
@@ -183,7 +185,7 @@ extension KeyboardViewController {
         bridge.complete(transcript: text, dictationID: request)
         if let document = documentID, target?.matches(bridge.load(), document: document) == true,
            let result = bridge.consumeTranscriptForInsertion(matching: request) {
-            deliver(result)
+            deliverTranscript(result)
             DictationTrail().recordFromKeyboard(.insertion, request)
         }
         target = nil
