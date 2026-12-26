@@ -84,19 +84,11 @@ struct HistoryTabs: View {
             }
     }
 
-    @ViewBuilder private var tabs: some View {
-        if #available(iOS 18, *) {
-            TabView(selection: $page) {
-                Tab("History", systemImage: "clock", value: Page.history) { history }
-                Tab("Settings", systemImage: "gearshape", value: Page.settings) { settings }
-                Tab(value: Page.search, role: .search) { search }
-            }
-        } else {
-            TabView(selection: $page) {
-                history.tabItem { Label("History", systemImage: "clock") }.tag(Page.history)
-                settings.tabItem { Label("Settings", systemImage: "gearshape") }.tag(Page.settings)
-                search.tabItem { Label("Search", systemImage: "magnifyingglass") }.tag(Page.search)
-            }
+    private var tabs: some View {
+        TabView(selection: $page) {
+            history.tabItem { Label("History", systemImage: "clock") }.tag(Page.history)
+            settings.tabItem { Label("Settings", systemImage: "gearshape") }.tag(Page.settings)
+            search.tabItem { Label("Search", systemImage: "magnifyingglass") }.tag(Page.search)
         }
     }
 
@@ -141,7 +133,8 @@ struct HistoryTabs: View {
         NavigationStack {
             transcriptList(contents.entries.filter { query.isEmpty || $0.text.localizedCaseInsensitiveContains(query) })
                 .navigationTitle("Search")
-                .searchable(text: $query, prompt: "Search history")
+                .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
+                            prompt: "Search history")
         }
     }
 
