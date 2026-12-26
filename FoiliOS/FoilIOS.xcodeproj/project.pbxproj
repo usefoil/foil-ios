@@ -39,6 +39,7 @@
 		3485008D5F1F57FDCD4B0FB0 /* FoilDictationLoopKeyboardPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 158AE50CF5C09E560A6C13A2 /* FoilDictationLoopKeyboardPresenter.swift */; };
 		38F70A84D94F2DFA37B95199 /* MacConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EACFE2C4A363C4DA335367B /* MacConnection.swift */; };
 		3BABE3F5C4AFB75E87E18693 /* KeyboardRecordingLimitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BA26522E3F07C05B35792CA /* KeyboardRecordingLimitTests.swift */; };
+		3E9EC995AEC4549F5F6559F1 /* FoilTranscriptQuality.swift in Sources */ = {isa = PBXBuildFile; fileRef = 930D52E4BE65516E2E689846 /* FoilTranscriptQuality.swift */; };
 		407D54E2E86FD06A6015AFE4 /* FoilDictationLoopPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C101F2BCE2DE49E0CF59FE9 /* FoilDictationLoopPresenter.swift */; };
 		4230AB51E6A57C792FDB7607 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 45B47A071164E51D74185756 /* PrivacyInfo.xcprivacy */; };
 		42870BA5659CB970B23DA9EA /* DictationHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEED2D89ADB361697FC155BF /* DictationHistory.swift */; };
@@ -621,6 +622,7 @@
 				8E076C9B35A2D3310945E36B /* FoilIOSConstants.swift in Sources */,
 				05B62FBA1BC372A85B1B3E8A /* FoilKeyboardBridge.swift in Sources */,
 				C47170AC0B354D358E34B071 /* FoilKeyboardBridgeModels.swift in Sources */,
+				3E9EC995AEC4549F5F6559F1 /* FoilTranscriptQuality.swift in Sources */,
 				99AC0F83DFB402ACD9FDA226 /* KeyboardMicChannel.swift in Sources */,
 				575E4257E6E85E66E82CFBC7 /* KeyboardRecorder.swift in Sources */,
 				18220E36CFFBE3A0720AD09E /* KeyboardViewController+Direct.swift in Sources */,

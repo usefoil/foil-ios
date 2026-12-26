@@ -47,10 +47,9 @@ struct RecoverySheet: View {
     @ObservedObject var provider: TranscriptionController
     let clips: [DictationHistory.Clip]
     let initial: DictationHistory.Clip
-    @State private var selectedID: UUID?
-    private var clip: DictationHistory.Clip {
-        clips.first { $0.id == selectedID } ?? clips.first { $0.id == initial.id } ?? clips.first ?? initial
-    }
+    // A refresh must never redirect a pending action to a different recording.
+    @State private var selected: DictationHistory.Clip?
+    private var clip: DictationHistory.Clip { selected ?? initial }
     let refresh: (UUID?) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var confirming = false
@@ -68,7 +67,7 @@ struct RecoverySheet: View {
                         Text("Choose a recording").font(.headline)
                         ForEach(clips) { item in
                             Button {
-                                selectedID = item.id
+                                selected = item
                                 problem = nil
                             } label: {
                                 HStack {
@@ -100,7 +99,7 @@ struct RecoverySheet: View {
                     if working {
                         ProgressView(provider.retrying ? "Transcribing…" : "Connecting…")
                     } else if approved {
-                        Button { Task { await recover() } } label: {
+                        Button { [clip] in Task { await recover(clip) } } label: {
                             Text(connected ? "Retry transcription" : "Reconnect").frame(maxWidth: .infinity)
                         }.buttonStyle(.borderedProminent).disabled(provider.checkingMac)
                     }
@@ -122,18 +121,20 @@ struct RecoverySheet: View {
         }
         .interactiveDismissDisabled(working)
         .onChange(of: clips) { _, items in
-            if !items.contains(where: { $0.id == (selectedID ?? initial.id) }) && !working { dismiss() }
+            if !items.contains(clip) && !working { dismiss() }
         }
     }
 
-    private func recover() async {
-        guard !working else { return }
+    private func recover(_ selected: DictationHistory.Clip) async {
+        guard !working, selected == clip, clips.contains(selected) else { return }
         working = true
-        defer { working = false }
+        defer {
+            working = false
+            if clip.expires <= Date() { dismiss() }
+        }
         problem = nil
         do {
             if connected {
-                let selected = clip
                 try await provider.retryMac(selected)
                 refresh(selected.id)
                 dismiss()

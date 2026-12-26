@@ -145,7 +145,6 @@ extension KeyboardViewController {
                     let text = try await transport.transcribe(payload)
                     guard !Task.isCancelled, self.directID == id else { return }
                     guard self.stillApproved(mac) else { self.useSession(nil); return }
-                    DictationTrail().recordFromKeyboard(.received, id)
                     self.finishDirect(text, request: id)
                     self.stopDirect()
                     self.refresh()
@@ -178,6 +177,12 @@ extension KeyboardViewController {
 
     func finishDirect(_ text: String, request: UUID) {
         guard directID == request, directPhase == .sending, hasFullAccess else { return }
+        guard FoilTranscriptQuality.isAcceptable(text) else {
+            directMessage = "No speech detected. Try again."
+            stopDirect(outcome: .noSpeech)
+            return
+        }
+        DictationTrail().recordFromKeyboard(.received, request)
         directID = nil
         do { try history.save(text, id: request) }
         catch { directMessage = "Couldn’t save to History." }

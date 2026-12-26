@@ -85,10 +85,19 @@ struct DictationHistory: Sendable {
         return true
     }
 
+    // A crash can leave both files. A damaged transcript is not a completed retry.
+    private func committed(_ id: UUID) throws -> Bool {
+        let url = try root().appending(path: id.uuidString + ".json")
+        do {
+            let entry = try JSONDecoder().decode(Entry.self, from: Data(contentsOf: url))
+            return entry.id == id && FoilTranscriptQuality.isAcceptable(entry.text)
+        } catch CocoaError.fileReadNoSuchFile { return false }
+        catch is DecodingError { return false }
+    }
+
     func audio(_ clip: Clip, mac: WiFiPairing, now: Date = Date()) throws -> Data {
         guard clip.expires > now, clip.matches(mac) else { throw WiFiWireError.invalidPairing }
-        guard !FileManager.default.fileExists(atPath: try root().appending(path: clip.id.uuidString + ".json").path)
-        else { throw CocoaError(.fileReadNoSuchFile) }
+        guard try !committed(clip.id) else { throw CocoaError(.fileReadNoSuchFile) }
         return try Data(contentsOf: root().appending(path: filename(clip)), options: .mappedIfSafe)
     }
 
@@ -101,9 +110,9 @@ struct DictationHistory: Sendable {
     }
 
     func clear(_ contents: Contents) throws {
-        for id in contents.entries.map(\.id) + contents.damaged {
-            try delete(id)
-        }
+        for entry in contents.entries { try delete(entry.id) }
+        // A manual retry may have repaired a damaged entry since this snapshot.
+        for id in contents.damaged where try !committed(id) { try delete(id) }
     }
 
     private func remove(_ name: String) throws {
@@ -127,7 +136,7 @@ struct DictationHistory: Sendable {
                 result.damaged.append(id)
                 continue
             }
-            guard entry.id == id else { result.damaged.append(id); continue }
+            guard entry.id == id, FoilTranscriptQuality.isAcceptable(entry.text) else { result.damaged.append(id); continue }
             if days > 0 && now.timeIntervalSince(entry.date) >= Double(days) * 86400 {
                 try delete(id)
             } else {
@@ -145,11 +154,12 @@ struct DictationHistory: Sendable {
             let name = url.deletingPathExtension().lastPathComponent
             let parts = name.split(separator: "_")
             guard parts.count == 3, let id = UUID(uuidString: String(parts[0])),
-                  let seconds = TimeInterval(parts[1]) else { continue }
-            let clip = Clip(id: id, date: Date(timeIntervalSince1970: seconds), destination: String(parts[2]))
+                  let seconds = Int64(parts[1]), (0...253402300799).contains(seconds) else { continue }
+            let clip = Clip(id: id, date: Date(timeIntervalSince1970: TimeInterval(seconds)), destination: String(parts[2]))
+            guard filename(clip) == url.lastPathComponent else { continue }
             // A crash between committing the transcript and removing the
             // recording must never offer the same clip for a second retry.
-            if clip.expires <= now || names.contains(id.uuidString + ".json") {
+            if try clip.expires <= now || (names.contains(id.uuidString + ".json") && committed(id)) {
                 try discard(clip)
             } else {
                 clips.append(clip)

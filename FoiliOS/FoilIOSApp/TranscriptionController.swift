@@ -198,7 +198,7 @@ final class TranscriptionController: ObservableObject {
             trail.record(.received, request)
             status = "Transcribed on Mac"
             if !practice { saveHistory(text, id: request) }
-            bridge.complete(transcript: text, message: "Mac transcript ready.", dictationID: dictationID)
+            bridge.complete(transcript: text, message: "Mac transcript ready.", dictationID: request)
         } catch {
             guard !Task.isCancelled else { trail.record(.cancelled, request); return }
             if case WiFiWireError.noSpeech = error {
@@ -270,12 +270,12 @@ final class TranscriptionController: ObservableObject {
                 bridge.fail(message: "No speech detected. Record again in Foil.")
                 return
             }
-            let finalTranscript = transcript
+            let request = dictationID ?? UUID()
             status = "Transcription complete"
             recoveryMessage = nil
             providerRecoveryKind = nil
-            if !practice { saveHistory(transcript, id: dictationID ?? UUID()) }
-            bridge.complete(transcript: finalTranscript, message: "Groq transcript ready. Switch back and tap Insert latest.", dictationID: dictationID)
+            if !practice { saveHistory(transcript, id: request) }
+            bridge.complete(transcript: transcript, message: "Groq transcript ready. Switch back and tap Insert latest.", dictationID: request)
         } catch {
             guard !Task.isCancelled else { return }
             let presentation = Self.providerFailurePresentation(for: error)

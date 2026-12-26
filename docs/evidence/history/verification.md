@@ -36,3 +36,15 @@ Used an iPhone 11, a signed local Release build, an approved Mac pairing, built-
 | Copy, delete and cleanup | Verified all 42 IDs belonged to this test window and the text matched synthetic fixtures within the observed recognition variation. Copied from detail and pasted into the local search field with exact equality. Deleting the newest removed only that ID. Clearing the remaining 41 and relaunching left no transcripts or clips, the Mac paired, direct mode enabled, Manual selected and the mic idle. |
 
 The first Wi-Fi navigation and Safari focus attempts stopped before recording. The first switch automation tapped the settings row instead of the switch. The successful runs verified the setting in storage after relaunch. No private accessibility trees, recordings, transcripts or raw device logs are included.
+
+## Pre-merge review on December 26
+
+Three regression cases failed on the original PR and passed after the review fixes.
+
+- An app-initiated recording without a caller-provided ID saved an entry that the keyboard could not match. The local Mac and stubbed provider paths now share the same ID with the pending result. Each test consumes the exact entry by ID.
+- A punctuation-only direct reply created a history item. The keyboard now applies the same speech quality check as the app. The test verifies that no item or insertion is produced and an unrelated pending result survives.
+- A damaged transcript with a matching filename caused cleanup to delete the only recovery audio. The test now verifies byte-for-byte recovery, successful replacement, rejection of replay and survival of a clear based on the earlier damaged snapshot.
+
+A fourth regression test checks malformed recording timestamps. Recovery selection now stays bound to the chosen clip during refresh. Retention and recording preferences wait for the initial settings read.
+
+The iOS 26.5 simulator passed 139 XCTest cases in both Debug and Release. A separate temporary iOS 26.4 SE UI test canceled a discard, confirmed a discard, searched with mixed case, canceled transcript deletion and relaunched. The App Group directory held one of two clips and all seven transcripts. The 22 recorder and 20 matrix harness tests passed. A signed iOS Release build passed the keyboard release checks. The physical device results above predate this review. No live cloud service or physical speech run was used for these regressions.

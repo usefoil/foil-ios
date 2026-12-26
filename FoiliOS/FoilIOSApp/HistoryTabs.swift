@@ -252,6 +252,7 @@ struct HistoryTabs: View {
                         Text("30 days").tag(30)
                         Text("Forever").tag(0)
                     }
+                    .disabled(!loaded)
                     .alert("Delete older transcripts?",
                         isPresented: Binding(get: { shortening != nil }, set: { if !$0 { shortening = nil } }),
                         presenting: shortening) { days in
@@ -283,7 +284,7 @@ struct HistoryTabs: View {
                         var updated = preferences
                         updated.keepFailures = enabled
                         configure(updated)
-                    }))
+                    })).disabled(!loaded)
                 } header: { Text("Recovery") } footer: {
                     Text("If your Mac can’t transcribe a recording, retry it here within 24 hours. Retrying successfully or discarding deletes the audio.")
                 }

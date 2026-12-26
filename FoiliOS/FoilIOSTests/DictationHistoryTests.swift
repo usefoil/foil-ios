@@ -201,3 +201,76 @@ extension DictationHistoryTests {
         }
     }
 }
+
+extension DictationHistoryTests {
+    @MainActor
+    func testAppRecordingSharesHistoryIDWithPendingKeyboardResult() async throws {
+        let history = temporaryHistory()
+        let key = FoilKeychainItem(service: "test.foil.history", account: UUID().uuidString)
+        let keyboard = FoilKeychainItem(service: "test.foil.direct", account: UUID().uuidString)
+        let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let bridge = FoilKeyboardBridge()
+        defer { try? key.clear(); try? FileManager.default.removeItem(at: url); bridge.reset() }
+        try key.save(pairing(3).code)
+        try Data("fixture".utf8).write(to: url)
+        let provider = TranscriptionController(history: history, client: KeyboardSessionStubProvider(),
+            environment: ["GROQ_API_KEY": "fixture"], macStore: key, keyboardStore: keyboard,
+            macRequest: { _, _ in WiFiReply(state: .complete, text: "Synthetic phrase") })
+        for mac in [true, false] {
+            provider.useMac = mac
+            await provider.transcribeLatestRecording(url)
+            let entry = try XCTUnwrap(history.load().entries.first)
+            XCTAssertEqual(bridge.load().dictationID, entry.id)
+            XCTAssertEqual(bridge.consumeTranscriptForInsertion(matching: entry.id), entry.text)
+            try history.delete(entry.id)
+        }
+    }
+
+    @MainActor
+    func testDirectNoiseDoesNotPolluteHistoryOrReplacePendingText() throws {
+        let keyboard = TestKeyboard()
+        keyboard.allowed = true
+        keyboard.history = temporaryHistory()
+        let bridge = FoilKeyboardBridge()
+        defer { bridge.reset() }
+        bridge.complete(transcript: "Keep this")
+        let request = UUID()
+        keyboard.directID = request
+        keyboard.directPhase = .sending
+        keyboard.finishDirect(" ...?! ", request: request)
+        XCTAssertTrue(try keyboard.history.load().entries.isEmpty)
+        XCTAssertEqual(bridge.load().insertableTranscript(), "Keep this")
+        XCTAssertTrue(keyboard.insertions.isEmpty)
+    }
+}
+
+extension DictationHistoryTests {
+    func testDamagedCommitPreservesOnlyRecoverableCopyUntilSuccessfulRetry() throws {
+        let store = temporaryHistory()
+        let mac = try pairing(2)
+        let id = UUID()
+        try store.retain(audio, id: id, mac: mac)
+        let clip = try XCTUnwrap(store.load().clips.first)
+        let dir = try XCTUnwrap(store.directory)
+        let url = dir.appending(path: id.uuidString + ".json")
+        try Data("incomplete".utf8).write(to: url)
+        let damaged = try store.load()
+        XCTAssertEqual(damaged.clips, [clip])
+        XCTAssertEqual(try store.audio(clip, mac: mac), audio)
+        try store.save("Recovered", id: id)
+        try store.clear(damaged)
+        XCTAssertThrowsError(try store.audio(clip, mac: mac))
+        XCTAssertTrue(try store.load().clips.isEmpty)
+        XCTAssertEqual(try store.load().entries.map(\.text), ["Recovered"])
+    }
+
+    func testMalformedRecordingTimestampDoesNotBreakValidRecordings() throws {
+        let store = temporaryHistory()
+        let mac = try pairing(5)
+        try store.retain(audio, id: UUID(), mac: mac)
+        let dir = try XCTUnwrap(store.directory)
+        let malformed = dir.appending(path: UUID().uuidString + "_nan_invalid.clip")
+        try audio.write(to: malformed)
+        XCTAssertEqual(try store.load().clips.count, 1)
+    }
+}
