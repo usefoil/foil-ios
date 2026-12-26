@@ -59,7 +59,7 @@ class KeyboardViewController: UIInputViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        prefersTyping = false
+        prepareInputMode(returnKey: textDocumentProxy.returnKeyType)
         directMessage = nil
         lastHealth = .distantPast
         preparePresentation()
@@ -284,7 +284,7 @@ class KeyboardViewController: UIInputViewController {
         var enabled = available
         if directID != nil, target?.document != documentID { target = nil }
         if !available { stopDirect() }
-        if available, directMac != nil, recorder == nil, transfer == nil, sessionRequest == nil { showRecorder() }
+        if available, !prefersTyping, directMac != nil, recorder == nil, transfer == nil, sessionRequest == nil { showRecorder() }
         let direct = recorder != nil || transfer != nil
         fallback.isHidden = !direct || directID != nil
         #if DEBUG || FOIL_LOCAL_HANDOFF

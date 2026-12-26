@@ -46,6 +46,13 @@ final class TypingKeys: UIStackView {
         mode.isHidden = !canDictate
     }
 
+    func resetLetters() {
+        guard shifted || symbols else { return }
+        shifted = false
+        symbols = false
+        reload()
+    }
+
     private func reload() {
         rows.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let letters = ["qwertyuiop", "asdfghjkl", "zxcvbnm"]

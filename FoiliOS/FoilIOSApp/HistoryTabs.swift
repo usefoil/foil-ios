@@ -67,11 +67,18 @@ struct HistoryTabs: View {
             .task(id: phase) {
                 guard phase == .active else { return }
                 while !Task.isCancelled {
+                    if page == .search { HistorySearchContext.shared.setActive(true) }
                     reload()
                     try? await Task.sleep(for: .seconds(60))
                 }
             }
-            .onDisappear { loading?.cancel() }
+            .onChange(of: page == .search && phase == .active, initial: true) { _, active in
+                HistorySearchContext.shared.setActive(active)
+            }
+            .onDisappear {
+                HistorySearchContext.shared.setActive(false)
+                loading?.cancel()
+            }
             .onChange(of: snapshot.dictationID) { _, _ in if phase == .active { reload() } }
             .task(id: copied) {
                 guard copied != nil else { return }
