@@ -170,3 +170,44 @@ final class ThumbControlsTests: XCTestCase {
         XCTAssertTrue(keyboard.thumb.results.isEmpty)
     }
 }
+
+extension ThumbControlsTests {
+    func testHistorySearchStartsWithLettersAndRespectsManualSwitches() throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let context = HistorySearchContext(defaults: defaults)
+        let keyboard = TestKeyboard()
+        keyboard.allowed = true
+        keyboard.loadViewIfNeeded()
+        keyboard.bridge.reset()
+        keyboard.channel.close()
+        context.setActive(true)
+        keyboard.prepareInputMode(returnKey: .search, context: context)
+        keyboard.refresh()
+        XCTAssertFalse(keyboard.typingKeys.isHidden)
+        XCTAssertNil(keyboard.recorder)
+        keyboard.typingKeys.switchMode?()
+        keyboard.refresh()
+        XCTAssertTrue(keyboard.typingKeys.isHidden)
+        keyboard.prepareInputMode(returnKey: .search, context: context)
+        XCTAssertTrue(keyboard.prefersTyping)
+        keyboard.prepareInputMode(returnKey: .default, context: context)
+        XCTAssertFalse(keyboard.prefersTyping)
+        context.setActive(false)
+        keyboard.prepareInputMode(returnKey: .search, context: context)
+        XCTAssertFalse(keyboard.prefersTyping)
+    }
+
+    func testStaleSearchHintCannotChangeTheNextKeyboard() {
+        let suite = UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)
+        defer { defaults?.removePersistentDomain(forName: suite) }
+        let context = HistorySearchContext(defaults: defaults)
+        let start = Date()
+        context.setActive(true, now: start)
+        XCTAssertTrue(context.isActive(now: start.addingTimeInterval(60)))
+        XCTAssertFalse(context.isActive(now: start.addingTimeInterval(90)))
+        XCTAssertFalse(context.isActive(now: start.addingTimeInterval(-1)))
+    }
+}

@@ -61,6 +61,11 @@ extension KeyboardViewController {
         fallback.isHidden = true
     }
 
+    func prepareInputMode(returnKey: UIReturnKeyType?, context: HistorySearchContext = .shared) {
+        prefersTyping = hasFullAccess && returnKey == .search && context.isActive()
+        if prefersTyping { typingKeys.resetLetters() }
+    }
+
     func configureTyping() {
         typingKeys.translatesAutoresizingMaskIntoConstraints = false
         typingKeys.backgroundColor = .systemBackground

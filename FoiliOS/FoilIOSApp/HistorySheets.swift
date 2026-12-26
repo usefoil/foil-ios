@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct TranscriptSheet: View {
+    @Environment(\.colorScheme) private var appearance
     let entry: DictationHistory.Entry
     let pending: Bool
     let copy: () -> Void
@@ -19,7 +20,9 @@ struct TranscriptSheet: View {
             .safeAreaInset(edge: .bottom) {
                 VStack {
                     Button { copy(); dismiss() } label: {
-                        Label("Copy text", systemImage: "doc.on.doc").frame(maxWidth: .infinity)
+                        Label("Copy text", systemImage: "doc.on.doc")
+                            .foregroundStyle(appearance == .dark ? Color.black : .white)
+                            .frame(maxWidth: .infinity)
                     }.buttonStyle(.borderedProminent)
                     if pending {
                         Button("Keep in History") { keep(); dismiss() }
