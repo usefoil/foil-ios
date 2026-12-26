@@ -26,7 +26,8 @@ if grep -E 'foil-keyboard-session-link|foilios://|SessionLink' <<<"$symbols" >/d
     echo "Development app launch link in Release" >&2
     exit 1
 fi
-for id in foil-typing-hint foil-typing-next-keyboard foil-keyboard-next foil-use-session foil-keyboard-recorder foil-keyboard-start foilPauseSeconds; do
+for id in foil-typing-hint foil-typing-next-keyboard foil-keyboard-next foil-use-session foil-keyboard-recorder foil-keyboard-start foilPauseSeconds \
+    foil-keyboard-options foil-keyboard-layout foil-keyboard-flip foil-keyboard-recents foil-keyboard-copy foil-keyboard-elapsed; do
     grep -F "$id" <<<"$symbols" >/dev/null || { echo "Missing $id" >&2; exit 1; }
 done
 echo "PASS signed keyboard, App Group, bundled recorder, session fallback, typing and keyboard switch. No app launch link."

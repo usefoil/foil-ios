@@ -100,7 +100,7 @@ final class KeyboardMicSession {
         endBackgroundTask()
         input.deactivate()
         channel.close()
-        if status.phase == .processing, transcription?.macRetryURL == nil {
+        if status.phase == .processing, transcription?.savedFailure != status.request {
             transcription?.cancelKeyboardTranscription()
             bridge.reset()
         }
@@ -179,16 +179,16 @@ final class KeyboardMicSession {
         let url = try input.finish()
         if !cancel, let transcription {
             state.phase = .processing
-            upload = Task { [weak self, usesMac = state.usesMac] in
+            upload = Task { [weak self, usesMac = state.usesMac, practicing] in
                 defer {
-                    if transcription.macRetryURL != url { try? FileManager.default.removeItem(at: url) }
+                    try? FileManager.default.removeItem(at: url)
                 }
                 guard !Task.isCancelled else { return }
                 guard transcription.useMac == usesMac else {
                     self?.end("Transcription destination changed. Clip discarded.")
                     return
                 }
-                await transcription.transcribeLatestRecording(url, dictationID: request)
+                await transcription.transcribeLatestRecording(url, dictationID: request, practice: practicing)
                 guard !Task.isCancelled else { return }
                 self?.finished(request)
             }
@@ -203,8 +203,10 @@ final class KeyboardMicSession {
     private func finished(_ request: UUID) {
         defer { endBackgroundTask() }
         guard var state = status, state.request == request else { return }
-        if transcription?.macRetryURL != nil {
-            end("Mac unavailable. Your clip is available for retry in Foil.")
+        if state.usesMac, transcription?.status == "Mac unavailable" {
+            end(transcription?.savedFailure == request
+                ? "Mac unavailable. Retry in Foil History."
+                : "Mac unavailable. Recording discarded.")
             return
         }
         if practicing {

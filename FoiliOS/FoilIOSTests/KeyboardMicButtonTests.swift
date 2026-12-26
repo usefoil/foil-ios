@@ -33,13 +33,14 @@ final class KeyboardMicButtonTests: XCTestCase {
         XCTAssertFalse(retry.isFresh(at: started.addingTimeInterval(120)))
     }
 
-    func testDirectReplyIsSingleUseAndBoundToVisibleUnchangedField() {
+    func testDirectReplyIsSingleUseAndBoundToVisibleUnchangedField() throws {
         let bridge = FoilKeyboardBridge()
         defer { bridge.reset() }
         for change in ["none", "document", "selection", "dismissal", "revoked", "newer"] {
             bridge.reset()
             let keyboard = TestKeyboard()
             keyboard.allowed = true
+            keyboard.history = temporaryHistory()
             let request = UUID(), document = UUID()
             keyboard.field = document
             keyboard.directID = request
@@ -56,12 +57,40 @@ final class KeyboardMicButtonTests: XCTestCase {
             keyboard.finishDirect("Wrong", request: UUID())
             keyboard.finishDirect("Phrase", request: request)
             keyboard.finishDirect("Duplicate", request: request)
+            XCTAssertEqual(keyboard.thumb.results, change == "none" ? ["Phrase"] : [], change)
             XCTAssertEqual(keyboard.insertions, change == "none" ? ["Phrase"] : [], change)
             let expected = ["document", "selection"].contains(change) ? "Phrase" : (change == "newer" ? "Keep" : nil)
             XCTAssertEqual(bridge.load().insertableTranscript(), expected, change)
+            let saved = try keyboard.history.load().entries
+            XCTAssertEqual(saved.map(\.text), ["dismissal", "revoked"].contains(change) ? [] : ["Phrase"], change)
         }
     }
 
+    func testDismissalOnlyRetainsApprovedFinishedUploads() throws {
+        let mac = try WiFiPairing(address: "192.168.1.9", port: 4321, key: Data(repeating: 2, count: 32))
+        let pairing = FoilKeychainItem(service: "test.foil.dismissal", account: UUID().uuidString)
+        try pairing.save(mac.code)
+        defer { try? pairing.clear() }
+        for state in ["sending", "recording", "revoked", "discard", "disabled"] {
+            let keyboard = TestKeyboard()
+            keyboard.channel.close()
+            keyboard.allowed = state != "revoked"
+            keyboard.history = temporaryHistory()
+            keyboard.pairingStore = pairing
+            keyboard.directMac = mac
+            keyboard.directPhase = state == "recording" ? .recording : .sending
+            keyboard.directID = UUID()
+            keyboard.directAudio = Data("fixture".utf8)
+            if state == "disabled" { try keyboard.history.configure(.init(keepFailures: false)) }
+            if state == "discard" { keyboard.stopDirect() }
+            keyboard.viewWillDisappear(false)
+            let clips = try keyboard.history.load().clips
+            XCTAssertEqual(clips.count, state == "sending" ? 1 : 0, state)
+            if let clip = clips.first {
+                XCTAssertEqual(try keyboard.history.audio(clip, mac: mac), Data("fixture".utf8))
+            }
+        }
+    }
 
     func testSessionLinkRequiresFreshMatchingKeyboardTapAndCanOnlyBeUsedOnce() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -115,9 +144,10 @@ final class KeyboardMicButtonTests: XCTestCase {
         let keyboard = TestKeyboard()
         keyboard.allowed = true
         keyboard.loadViewIfNeeded()
-        keyboard.mic.isHidden = true
+        keyboard.thumb.panel.isHidden = false
         keyboard.directPhase = .ready
         keyboard.selectSession()
+        XCTAssertTrue(keyboard.thumb.panel.isHidden)
         XCTAssertNil(keyboard.directID)
         XCTAssertNil(channel.command())
         #if !DEBUG && !FOIL_LOCAL_HANDOFF
@@ -137,7 +167,7 @@ final class KeyboardMicButtonTests: XCTestCase {
         FoilKeyboardBridge().reset()
         let controller = TestKeyboard()
         controller.loadViewIfNeeded()
-        controller.view.frame = CGRect(x: 0, y: 0, width: 390, height: 268)
+        controller.view.frame = CGRect(x: 0, y: 0, width: 390, height: 240)
         let mic = try XCTUnwrap(controller.dictationView.subviews.first {
             $0.accessibilityIdentifier == "foil-keyboard-start"
         } as? UIButton)
@@ -182,8 +212,16 @@ final class KeyboardMicButtonTests: XCTestCase {
         XCTAssertFalse(mic.isHidden)
         XCTAssertNil(controller.prepareSession(manual: false))
         capture(controller, "ready")
-        XCTAssertEqual(mic.frame.midX, 195, accuracy: 1)
-        XCTAssertGreaterThanOrEqual(mic.bounds.width, 100)
+        for left in [true, false] {
+            controller.applyLayout(balanced: false, left: left)
+            controller.view.layoutIfNeeded()
+            let hit = controller.view.hitTest(mic.center, with: nil)
+            XCTAssertTrue(hit === mic)
+            XCTAssertFalse(mic.frame.intersects(controller.thumb.shortcuts.frame))
+        }
+        let startFrame = mic.frame
+        XCTAssertEqual(mic.bounds.width, 80)
+        XCTAssertEqual(abs(mic.frame.midX - 195), 129, accuracy: 1)
         mic.sendActions(for: .touchUpInside)
         let command = try XCTUnwrap(channel.command())
         XCTAssertEqual(command.action, .start)
@@ -196,6 +234,9 @@ final class KeyboardMicButtonTests: XCTestCase {
         controller.refresh()
         XCTAssertTrue(mic.isEnabled)
         capture(controller, "recording")
+        XCTAssertEqual(startFrame, mic.frame)
+        XCTAssertTrue(controller.thumb.shortcuts.isHidden)
+        XCTAssertTrue(controller.thumb.keys.isHidden)
         XCTAssertFalse(controller.meter.isHidden)
         XCTAssertFalse(controller.meter.isUserInteractionEnabled)
         let discard = try XCTUnwrap(controller.dictationView.subviews.compactMap { $0 as? UIStackView }
@@ -243,7 +284,7 @@ final class KeyboardMicButtonTests: XCTestCase {
             controller.allowed = true
             controller.field = UUID()
             controller.loadViewIfNeeded()
-            controller.view.frame = CGRect(x: 0, y: 0, width: 390, height: 268)
+            controller.view.frame = CGRect(x: 0, y: 0, width: 390, height: 240)
             controller.refresh()
             if change == "none" { capture(controller, "dictation") }
             let mic = try XCTUnwrap(controller.dictationView.subviews.first {
@@ -279,6 +320,7 @@ final class KeyboardMicButtonTests: XCTestCase {
             } else { try channel.publish(state) }
             controller.refresh()
             controller.refresh()
+            XCTAssertEqual(controller.thumb.results, controller.insertions, change)
             XCTAssertEqual(controller.insertions, (change == "none" || change == "timed") ? ["Test"] : [], change)
             XCTAssertEqual(bridge.load().insertableTranscript(), (change == "none" || change == "timed") ? nil : "Test", change)
         }
@@ -298,7 +340,7 @@ final class KeyboardMicButtonTests: XCTestCase {
 }
 
 // Host the actual controller without changing the simulator’s keyboard settings.
-private final class TestKeyboard: KeyboardViewController {
+final class TestKeyboard: KeyboardViewController {
     var allowed = false
     var field: UUID?
     var insertions: [String] = []

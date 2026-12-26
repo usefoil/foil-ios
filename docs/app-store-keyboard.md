@@ -2,13 +2,23 @@
 
 ## What to expect
 
-1. Pair with the Mac on the same Wi-Fi. Scan the QR code or use **Pairing options**. Allow Local Network access and compare both numbers before approving. If the permission prompt interrupts the connection, tap **Retry pairing**. Foil keeps the invitation in memory for up to two minutes from the first attempt. The Mac can expire it sooner.
+1. Open **Settings → Keyboard setup** in Foil. Pair with the Mac on the same Wi-Fi. Scan the QR code or use **Pairing options**. Allow Local Network access and compare both numbers before approving. If the permission prompt interrupts the connection, tap **Retry pairing**. Foil keeps the invitation in memory for up to two minutes from the first attempt. The Mac can expire it sooner.
 2. Choose **Enable one-tap dictation** in Foil. This grants Foil Keyboard access to the approved Mac pairing via the device-only Keychain. Grant microphone permission. A phone upgrading from the session-only version needs this one-time authorization. Existing direct-mode approvals carry forward if they still match the Mac.
 3. Enable **Foil Keyboard** and **Allow Full Access** in iOS Settings if needed. Select Foil with the globe in a text field. Tap the mic, wait for **Listening**, speak, then tap again to finish. The visible WebKit control records only after a tap. Audio goes to the paired Mac. Keep the field focused until the text appears. Use **Discard** to cancel.
-4. For a single session, tap **Use app** and switch to Foil within 20 seconds. If the direct mic is unavailable, tap the session mic and switch to Foil. When **Mic ready** appears, swipe right along the bottom edge to return. Tap the mic to record and tap again to finish. Foil discards input between recordings. Choose **Turn off mic** in Foil to stop early.
+4. For a single session, tap **… → Use app** and switch to Foil within 20 seconds. If the direct mic is unavailable, tap the session mic and switch to Foil. When **Mic ready** appears, swipe right along the bottom edge to return. Tap the mic to record and tap again to finish. Foil discards input between recordings. Choose **Turn off mic** in Foil to stop early.
 5. For regular session use, turn off **Setup & tools → Dictate in place**. This removes the keyboard’s copy of the pairing. Switch it back on to restore direct recording.
 
+In build 49, tap **…** to switch between **Balanced** (default) and **Thumb-first**. Foil keeps your selection. Balanced centers the mic between Recents and Copy last. Thumb-first remembers your last side. Choose **… → Use left hand** to mirror it. Tap **Copy last** to copy on this iPhone or **Recents** to insert or copy one of the last five dictations. These results disappear when you dismiss Foil Keyboard. Switching to **ABC** inside Foil keeps them available.
+
 The keyboard offers typing and the globe without Full Access, a network or an active session. iOS may substitute the system keyboard in secure fields, and apps can block extensions.
+
+## History and recovery
+
+History opens first. Tap a transcript for its full text or use the copy button beside it. Search checks text on this iPhone. Settings lets you keep transcripts for 1, 7 or 30 days (default) or until deleted. Clearing History leaves pending keyboard text and failed audio separate.
+
+If a Mac request fails or a keyboard dismissal interrupts a finished upload, tap **Recover** above the tabs. Reconnect if needed, then choose **Retry transcription**. Only the original Mac pairing can receive it. A successful retry appears in History for manual copy and leaves the current keyboard field alone. If the transcript is already available, choose **Review** to copy it without resending audio.
+
+**Keep failed recordings** is on by default. Turn it off for future failures. Clips expire after 24 hours and are removed when History next loads. Discard removes a clip immediately. An unfinished capture, an explicit discard or a missing approval cannot be recovered.
 
 ## Pause timing since build 46
 

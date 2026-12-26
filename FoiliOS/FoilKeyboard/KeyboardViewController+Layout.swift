@@ -11,10 +11,10 @@ private struct SessionLink: View {
     var body: some View {
         Link(destination: URL(string: "foilios://keyboard-session")!) {
             Image(systemName: "mic.fill")
-                .font(.system(size: 40, weight: .medium))
+                .font(.system(size: 32, weight: .medium))
                 .foregroundStyle(.white)
-                .frame(width: 112, height: 112)
-                .background(Color(uiColor: .systemIndigo), in: Circle())
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color(uiColor: ThumbControls.accent), in: Circle())
                 .overlay(Circle().strokeBorder(.white.opacity(0.22), lineWidth: 7))
         }
         .buttonStyle(.plain)
@@ -30,6 +30,37 @@ private struct SessionLink: View {
 #endif
 
 extension KeyboardViewController {
+    func configureControls() {
+        view.accessibilityIdentifier = "foil-keyboard-root"
+        status.accessibilityIdentifier = "foil-keyboard-status"
+        detail.accessibilityIdentifier = "foil-keyboard-message"
+        status.font = .preferredFont(forTextStyle: .subheadline).withSize(15)
+        detail.font = .preferredFont(forTextStyle: .footnote)
+        detail.textColor = .secondaryLabel
+        for label in [status, detail] {
+            label.textAlignment = .center
+            label.adjustsFontForContentSizeCategory = true
+            label.adjustsFontSizeToFitWidth = true
+            label.minimumScaleFactor = 0.7
+            label.numberOfLines = 2
+        }
+        mic.accessibilityIdentifier = "foil-keyboard-start"
+        mic.addTarget(self, action: #selector(tapMic), for: .touchUpInside)
+        mic.layer.cornerCurve = .circular
+        insert.accessibilityIdentifier = "foil-keyboard-insert-latest"
+        insert.setTitle("Insert latest", for: .normal)
+        insert.addTarget(self, action: #selector(insertLatest), for: .touchUpInside)
+        clear.accessibilityIdentifier = "foil-keyboard-clear-latest"
+        clear.setTitleColor(.systemRed, for: .normal)
+        clear.setTitleColor(.secondaryLabel, for: .highlighted)
+        clear.setTitle("Clear", for: .normal)
+        clear.addTarget(self, action: #selector(clearLatest), for: .touchUpInside)
+        fallback.setTitle("Use app", for: .normal)
+        fallback.accessibilityIdentifier = "foil-use-session"
+        fallback.addTarget(self, action: #selector(selectSession), for: .touchUpInside)
+        fallback.isHidden = true
+    }
+
     func configureTyping() {
         typingKeys.translatesAutoresizingMaskIntoConstraints = false
         typingKeys.backgroundColor = .systemBackground
@@ -42,7 +73,6 @@ extension KeyboardViewController {
         typingKeys.backspace = { [weak self] in self?.backspace() }
         typingKeys.nextKeyboard = { [weak self] button, event in self?.handleInputModeList(from: button, with: event) }
         typingKeys.switchMode = { [weak self] in self?.prefersTyping = false; self?.refresh() }
-        typeButton.translatesAutoresizingMaskIntoConstraints = false
         typeButton.setTitle("ABC", for: .normal)
         typeButton.accessibilityLabel = "Show typing keyboard"
         typeButton.addAction(UIAction { [weak self] _ in
@@ -50,74 +80,115 @@ extension KeyboardViewController {
             self?.prefersTyping = true
             self?.refresh()
         }, for: .touchUpInside)
-        dictationView.addSubview(typeButton)
         NSLayoutConstraint.activate([
             typingKeys.topAnchor.constraint(equalTo: view.topAnchor, constant: 4),
             typingKeys.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -6),
             typingKeys.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 5),
-            typingKeys.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -5),
-            typeButton.leadingAnchor.constraint(equalTo: globe.trailingAnchor, constant: 4),
-            typeButton.centerYAnchor.constraint(equalTo: globe.centerYAnchor),
-            typeButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 44),
-            typeButton.heightAnchor.constraint(equalToConstant: 44)
+            typingKeys.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -5)
         ])
     }
 
     func updateTyping(access: Bool, canToggle: Bool) {
         let typing = !access || (prefersTyping && canToggle)
-        typeButton.isHidden = !canToggle
+        dictationView.isUserInteractionEnabled = thumb.panel.isHidden
+        dictationView.accessibilityElementsHidden = !thumb.panel.isHidden
         dictationView.isHidden = typing
         typingKeys.isHidden = !typing
         if typing { typingKeys.update(access: access, canDictate: canToggle) }
     }
 
     func layoutKeyboard() {
-        dictationView.frame = view.bounds
-        dictationView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        view.addSubview(dictationView)
-        let actions = UIStackView(arrangedSubviews: [insert, clear, fallback])
-        actions.spacing = 18
-        for item in [status, detail, mic, globe, delete, actions] {
+        // A host can load at full screen size before adopting the keyboard
+        // height. Keep both touch surfaces tied to the final input bounds.
+        for surface in [dictationView, thumb.panel] {
+            surface.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(surface)
+            NSLayoutConstraint.activate([
+                surface.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+                surface.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                surface.topAnchor.constraint(equalTo: view.topAnchor),
+                surface.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+            ])
+        }
+        view.backgroundColor = .systemGroupedBackground
+        let height = view.heightAnchor.constraint(equalToConstant: Self.inputHeight)
+        height.priority = .defaultHigh
+        height.isActive = true
+        configureShortcuts()
+        let brand = UILabel()
+        brand.text = "Foil"
+        brand.font = .systemFont(ofSize: 16, weight: .semibold)
+        let mark = UIImageView(image: UIImage(systemName: "waveform"))
+        mark.tintColor = ThumbControls.accent
+        let logo = UIStackView(arrangedSubviews: [mark, brand])
+        logo.spacing = 4
+        let actions = UIStackView(arrangedSubviews: [insert, clear])
+        actions.spacing = 16
+        let keys = thumb.keys
+        keys.spacing = 6
+        let space = UIButton(type: .system)
+        space.setTitle("space", for: .normal)
+        let enter = UIButton(type: .system)
+        enter.setImage(UIImage(systemName: "return"), for: .normal)
+        enter.accessibilityLabel = "Return"
+        for (key, text) in [(space, " "), (enter, "\n")] {
+            key.addAction(UIAction { [weak self] _ in
+                self?.target = nil
+                self?.deliver(text)
+            }, for: .touchUpInside)
+        }
+        for button in [globe, typeButton, space, enter, delete] {
+            button.layer.cornerRadius = 10
+            button.backgroundColor = button === space ? .secondarySystemGroupedBackground : .systemGray4
+            button.tintColor = .label
+            button.setTitleColor(.label, for: .normal)
+            keys.addArrangedSubview(button)
+            if button !== space {
+                let width = button.widthAnchor.constraint(equalToConstant: 49)
+                width.priority = .defaultHigh
+                width.isActive = true
+                button.setPreferredSymbolConfiguration(.init(pointSize: 18), forImageIn: .normal)
+            }
+        }
+        for button in [insert, clear, fallback] {
+            button.heightAnchor.constraint(equalToConstant: 44).isActive = true
+            button.layer.cornerRadius = 21
+            button.backgroundColor = .secondarySystemGroupedBackground
+            button.widthAnchor.constraint(greaterThanOrEqualToConstant: 104).isActive = true
+        }
+        let shortcuts = thumb.shortcuts
+        for item in [logo, status, detail, shortcuts, mic, actions, keys, thumb.options, meter, thumb.elapsed] {
             item.translatesAutoresizingMaskIntoConstraints = false
             dictationView.addSubview(item)
         }
-        meter.translatesAutoresizingMaskIntoConstraints = false
-        dictationView.addSubview(meter)
         NSLayoutConstraint.activate([
-            meter.centerXAnchor.constraint(equalTo: mic.centerXAnchor),
-            meter.centerYAnchor.constraint(equalTo: mic.centerYAnchor),
-            meter.widthAnchor.constraint(equalToConstant: 220),
-            meter.heightAnchor.constraint(equalToConstant: 56)
-        ])
-        let height = view.heightAnchor.constraint(equalToConstant: 268)
-        height.priority = .defaultHigh
-        NSLayoutConstraint.activate([
-            height,
-            status.topAnchor.constraint(equalTo: view.topAnchor, constant: 8),
-            status.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 12),
-            status.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -12),
-            status.bottomAnchor.constraint(equalTo: mic.topAnchor, constant: -6),
-            mic.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            mic.centerYAnchor.constraint(equalTo: view.centerYAnchor, constant: -24),
-            mic.widthAnchor.constraint(equalToConstant: 112),
+            logo.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
+            logo.centerYAnchor.constraint(equalTo: status.centerYAnchor),
+            status.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            status.topAnchor.constraint(equalTo: view.topAnchor, constant: 2),
+            status.heightAnchor.constraint(equalToConstant: 44),
+            status.widthAnchor.constraint(equalTo: view.widthAnchor, constant: -146),
+            thumb.options.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -8),
+            thumb.options.centerYAnchor.constraint(equalTo: status.centerYAnchor),
+            thumb.options.widthAnchor.constraint(equalToConstant: 44),
+            thumb.options.heightAnchor.constraint(equalToConstant: 44),
+            mic.centerYAnchor.constraint(equalTo: view.centerYAnchor, constant: -18),
             mic.heightAnchor.constraint(equalTo: mic.widthAnchor),
-            detail.topAnchor.constraint(equalTo: mic.bottomAnchor, constant: 6),
-            detail.leadingAnchor.constraint(equalTo: status.leadingAnchor),
-            detail.trailingAnchor.constraint(equalTo: status.trailingAnchor),
-            detail.bottomAnchor.constraint(equalTo: globe.topAnchor),
-            globe.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 8),
-            globe.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -4),
-            delete.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -8),
-            delete.bottomAnchor.constraint(equalTo: globe.bottomAnchor),
+            shortcuts.centerYAnchor.constraint(equalTo: mic.centerYAnchor),
+            meter.centerXAnchor.constraint(equalTo: shortcuts.centerXAnchor),
+            meter.heightAnchor.constraint(equalToConstant: 48),
+            detail.topAnchor.constraint(equalTo: mic.centerYAnchor, constant: 47),
+            detail.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 10),
+            detail.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -10),
+            detail.bottomAnchor.constraint(equalTo: keys.topAnchor, constant: -3),
+            keys.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -8),
+            keys.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 9),
+            keys.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -9),
+            keys.heightAnchor.constraint(equalToConstant: 44),
             actions.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            actions.bottomAnchor.constraint(equalTo: globe.bottomAnchor),
-            actions.leadingAnchor.constraint(greaterThanOrEqualTo: globe.trailingAnchor),
-            actions.trailingAnchor.constraint(lessThanOrEqualTo: delete.leadingAnchor)
-        ] + [globe, delete, insert, clear, fallback].flatMap {
-            let width = $0.widthAnchor.constraint(greaterThanOrEqualToConstant: 44)
-            width.priority = .defaultHigh
-            return [width, $0.heightAnchor.constraint(equalToConstant: 44)]
-        })
+            actions.centerYAnchor.constraint(equalTo: keys.centerYAnchor)
+        ])
+        restoreLayout()
         #if DEBUG || FOIL_LOCAL_HANDOFF
         // The App Store build keeps the app switch in the user's hands (4.4.1).
         let host = UIHostingController(rootView: SessionLink { [weak self] in
@@ -141,8 +212,9 @@ extension KeyboardViewController {
     }
 }
 
-/// Flank the stop button so the control and its hit target never move.
+/// Split the bars around the center mic or keep them in the shortcut area.
 final class KeyboardLevelMeter: UIView {
+    var split = false { didSet { setNeedsLayout() } }
     private let bars = (0..<10).map { _ in UIView() }
     private var recent = [UInt8](repeating: 0, count: 5)
 
@@ -151,17 +223,23 @@ final class KeyboardLevelMeter: UIView {
         isHidden = true
         isUserInteractionEnabled = false
         accessibilityElementsHidden = true
-        for (index, bar) in bars.enumerated() {
-            let distance = CGFloat(70 + 9 * (index % 5))
+        for bar in bars {
             bar.bounds.size = CGSize(width: 5, height: 5)
-            bar.center = CGPoint(x: 110 + (index < 5 ? -distance : distance), y: 28)
             bar.layer.cornerRadius = 2.5
-            bar.backgroundColor = .systemRed
+            bar.backgroundColor = ThumbControls.accent
             addSubview(bar)
         }
     }
 
     required init?(coder: NSCoder) { fatalError("Programmatic view") }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        for (index, bar) in bars.enumerated() {
+            let x = split ? CGFloat(24 + 8 * min(index, 9 - index)) : CGFloat(12 + 8 * index)
+            bar.center = CGPoint(x: split && index >= 5 ? bounds.width - x : x, y: bounds.midY)
+        }
+    }
 
     func display(_ level: UInt8?) {
         guard let level else {

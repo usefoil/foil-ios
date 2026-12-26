@@ -48,62 +48,18 @@ struct ContentView: View {
         externalStart && (session.starting || session.status != nil || SessionShortcut.shared.pending?.keyboard != nil)
     }
 
+    @State private var setupRequested = false
+
     var body: some View {
-        NavigationStack {
-            GeometryReader { geometry in
-                ScrollView {
-                    if showingHandoff {
-                        KeyboardHandoffView(session: session)
-                            .frame(minHeight: geometry.size.height)
-                    } else if transcription.macRetryURL != nil {
-                        VStack(spacing: 16) {
-                            Text("Unsent dictation").font(.title2.bold())
-                            Text("Your clip stays on this iPhone until you retry, discard it or close Foil.")
-                            if !transcription.retryMatchesMac {
-                                Text("This clip can only go to the original paired Mac. Check your destination in Setup & tools.")
-                            } else if transcription.verifiedMac != nil {
-                                Label("Mac connected. Tap Retry to send this clip.", systemImage: "checkmark.circle")
-                            } else {
-                                Label("Waiting for your Mac on Wi-Fi", systemImage: "wifi")
-                            }
-                            Button("Retry on Mac") { Task { await transcription.retryMac() } }
-                                .buttonStyle(.borderedProminent)
-                                .disabled(!transcription.canRetryOnMac)
-                            Button("Discard clip", role: .destructive) { transcription.discardRetry() }
-                                .disabled(transcription.status == "Transcribing")
-                            if transcription.status == "Transcribing" { ProgressView("Transcribing…") }
-                        }
-                        .multilineTextAlignment(.center).padding().frame(minHeight: geometry.size.height)
-                    } else if showsMacHome {
-                        MacSetupView(
-                            provider: transcription, session: session, microphone: $microphone,
-                            health: keyboardHealth, receipt: storageReport,
-                            pending: snapshot.insertableTranscript() != nil,
-                            busy: audioCapture.isRecording || (session.status == nil && transcription.status == "Transcribing"),
-                            preferSessions: $preferSessions
-                        )
-                    } else {
-                        sessionView(height: geometry.size.height)
-                    }
-                }
+        Group {
+            if showingHandoff || showingSession || session.status != nil || session.starting || setupRequested {
+                setup
+            } else {
+                HistoryTabs(provider: transcription, snapshot: snapshot,
+                            setup: { setupRequested = true }, tools: { showingTools = true })
             }
-            .navigationTitle("Foil")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar(showingHandoff ? .hidden : .visible, for: .navigationBar)
-            .toolbar {
-                if showingSession && transcription.useMac && session.status == nil && !session.starting {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button("Back", systemImage: "chevron.left") { showingSession = false }
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Setup & tools", systemImage: "slider.horizontal.3") { showingTools = true }
-                        .labelStyle(.titleAndIcon)
-                        .disabled(session.status != nil || session.starting || transcription.status == "Transcribing")
-                }
-            }
-            .sheet(isPresented: $showingTools, onDismiss: refresh) { tools }
         }
+        .sheet(isPresented: $showingTools, onDismiss: refresh) { tools }
         .onChange(of: selectedRouteID, initial: true) { _, route in
             showingSession = false
             transcription.useMac = route == FoilDictationLoopPresenter.macRouteID
@@ -142,7 +98,7 @@ struct ContentView: View {
             refresh()
             // Also handle a tap in Foil's own practice field without an app switch.
             if scenePhase == .active { acceptKeyboardRequest(url: nil, external: false) }
-            if session.status == nil && !session.starting && transcription.macRetryURL == nil {
+            if session.status == nil && !session.starting && !transcription.retrying {
                 #if DEBUG
                 handlePendingCommand()
                 #endif
@@ -155,7 +111,7 @@ struct ContentView: View {
                 return
             }
             #if DEBUG
-            guard session.status == nil && !session.starting && transcription.macRetryURL == nil else { return }
+            guard session.status == nil && !session.starting && !transcription.retrying else { return }
             showingTools = true
             handleOpenURL(url)
             #endif
@@ -163,9 +119,50 @@ struct ContentView: View {
         #endif
     }
 
+    private var setup: some View {
+        NavigationStack {
+            GeometryReader { geometry in
+                ScrollView {
+                    if showingHandoff {
+                        KeyboardHandoffView(session: session)
+                            .frame(minHeight: geometry.size.height)
+                    } else if showsMacHome {
+                        MacSetupView(
+                            provider: transcription, session: session, microphone: $microphone,
+                            health: keyboardHealth, receipt: storageReport,
+                            pending: snapshot.insertableTranscript() != nil,
+                            busy: audioCapture.isRecording || (session.status == nil && transcription.status == "Transcribing"),
+                            preferSessions: $preferSessions
+                        )
+                    } else {
+                        sessionView(height: geometry.size.height)
+                    }
+                }
+            }
+            .navigationTitle("Foil")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(showingHandoff ? .hidden : .visible, for: .navigationBar)
+            .toolbar {
+                if session.status == nil && !session.starting {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("History", systemImage: "chevron.left") {
+                            showingSession = false
+                            setupRequested = false
+                        }
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Setup & tools", systemImage: "slider.horizontal.3") { showingTools = true }
+                        .labelStyle(.titleAndIcon)
+                        .disabled(session.status != nil || session.starting || transcription.status == "Transcribing")
+                }
+            }
+        }
+    }
+
     private func acceptKeyboardRequest(url: URL?, external: Bool = true) {
         guard let request = KeyboardMicChannel().takeSessionRequest(url: url),
-              session.status == nil, !session.starting, transcription.macRetryURL == nil,
+              session.status == nil, !session.starting, !transcription.retrying,
               !audioCapture.isRecording, transcription.status != "Transcribing" else { return }
         showingTools = false
         externalStart = external

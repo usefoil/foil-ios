@@ -14,7 +14,8 @@ extension KeyboardViewController {
             hint = "Mac over Wi-Fi"
         case .ready:
             title = "Tap to dictate"
-            hint = directMessage ?? recorder?.pause.hint ?? DictationPause.current.hint
+            let pause = recorder?.pause ?? DictationPause.current
+            hint = directMessage ?? (pause == .manual ? "Mac over Wi-Fi" : pause.hint)
         case .starting:
             title = "Starting microphone…"
             hint = "Wait for Listening before speaking."
@@ -76,6 +77,7 @@ extension KeyboardViewController {
 
     @objc func selectSession() {
         guard directID == nil else { return }
+        thumb.closePanel()
         useSession(nil)
         #if !DEBUG && !FOIL_LOCAL_HANDOFF
         _ = prepareSession(manual: true)
@@ -90,7 +92,7 @@ extension KeyboardViewController {
     }
 
     func stillApproved(_ mac: WiFiPairing) -> Bool {
-        hasFullAccess && channel.current() == nil && FoilKeychainItem.keyboardMac.load() == mac.code
+        hasFullAccess && channel.current() == nil && pairingStore.load() == mac.code
             && bridge.load().insertableTranscript() == nil
     }
 
@@ -131,7 +133,6 @@ extension KeyboardViewController {
                 return
             }
             let audio = directAudio
-            directAudio = Data()
             directPhase = .sending
             transfer = Task { [weak self] in
                 let transport = LocalMacTransport(mac: mac) { try await WiFiPipe.request($0, pairing: $1) }
@@ -144,14 +145,19 @@ extension KeyboardViewController {
                     let text = try await transport.transcribe(payload)
                     guard !Task.isCancelled, self.directID == id else { return }
                     guard self.stillApproved(mac) else { self.useSession(nil); return }
-                    DictationTrail().recordFromKeyboard(.received, id)
                     self.finishDirect(text, request: id)
                     self.stopDirect()
                     self.refresh()
                 } catch {
                     guard let self, !Task.isCancelled, self.directID == id else { return }
-                    self.directMessage = (error as? WiFiWireError) == .noSpeech
-                        ? "No speech detected. Try again." : "Mac unavailable. Check Wi-Fi and try again."
+                    if (error as? WiFiWireError) == .noSpeech {
+                        self.directMessage = "No speech detected. Try again."
+                    } else if self.stillApproved(mac),
+                              (try? self.history.retain(audio, id: id, mac: mac)) == true {
+                        self.directMessage = "Recording saved. Retry in Foil History."
+                    } else {
+                        self.directMessage = "Mac unavailable. Check Wi-Fi and try again."
+                    }
                     self.stopDirect(outcome: (error as? WiFiWireError) == .noSpeech ? .noSpeech : .failed)
                     self.refresh()
                 }
@@ -170,13 +176,21 @@ extension KeyboardViewController {
     }
 
     func finishDirect(_ text: String, request: UUID) {
-        guard directID == request, directPhase == .sending, hasFullAccess,
-              bridge.load().insertableTranscript() == nil else { return }
+        guard directID == request, directPhase == .sending, hasFullAccess else { return }
+        guard FoilTranscriptQuality.isAcceptable(text) else {
+            directMessage = "No speech detected. Try again."
+            stopDirect(outcome: .noSpeech)
+            return
+        }
+        DictationTrail().recordFromKeyboard(.received, request)
         directID = nil
+        do { try history.save(text, id: request) }
+        catch { directMessage = "Couldn’t save to History." }
+        guard bridge.load().insertableTranscript() == nil else { return }
         bridge.complete(transcript: text, dictationID: request)
         if let document = documentID, target?.matches(bridge.load(), document: document) == true,
            let result = bridge.consumeTranscriptForInsertion(matching: request) {
-            deliver(result)
+            deliverTranscript(result)
             DictationTrail().recordFromKeyboard(.insertion, request)
         }
         target = nil

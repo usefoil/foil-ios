@@ -4,7 +4,10 @@ import UIKit
 #endif
 
 class KeyboardViewController: UIInputViewController {
+    let thumb = ThumbControls()
     let bridge = FoilKeyboardBridge()
+    var history = DictationHistory.shared
+    var pairingStore = FoilKeychainItem.keyboardMac
     let channel = KeyboardMicChannel()
     let status = UILabel()
     let detail = UILabel()
@@ -14,6 +17,8 @@ class KeyboardViewController: UIInputViewController {
     let clear = UIButton(type: .custom)
     let globe = UIButton(type: .system)
     let delete = UIButton(type: .system)
+    static let inputHeight: CGFloat = 240
+    private var awaitingInputBounds = false
     private var refreshTimer: Timer?
     private var pending: KeyboardMicChannel.Command?
     private var pendingUsesMac = false
@@ -45,45 +50,9 @@ class KeyboardViewController: UIInputViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
-        view.accessibilityIdentifier = "foil-keyboard-root"
-        status.accessibilityIdentifier = "foil-keyboard-status"
-        detail.accessibilityIdentifier = "foil-keyboard-message"
-        status.font = .preferredFont(forTextStyle: .headline)
-        detail.font = .preferredFont(forTextStyle: .subheadline)
-        detail.textColor = .secondaryLabel
-        for label in [status, detail] {
-            label.textAlignment = .center
-            label.adjustsFontForContentSizeCategory = true
-            label.adjustsFontSizeToFitWidth = true
-            label.minimumScaleFactor = 0.7
-            label.numberOfLines = 2
-        }
-        mic.accessibilityIdentifier = "foil-keyboard-start"
-        mic.addTarget(self, action: #selector(tapMic), for: .touchUpInside)
-        mic.layer.cornerCurve = .circular
-        mic.layer.cornerRadius = 56
-        mic.layer.borderWidth = 7
-        globe.accessibilityIdentifier = "foil-keyboard-next"
-        globe.accessibilityLabel = "Next keyboard"
-        globe.setImage(UIImage(systemName: "globe"), for: .normal)
-        globe.addTarget(self, action: #selector(handleInputModeList(from:with:)), for: .allTouchEvents)
-        delete.setImage(UIImage(systemName: "delete.left"), for: .normal)
-        delete.accessibilityLabel = "Delete"
-        delete.addTarget(self, action: #selector(backspace), for: .touchUpInside)
-        insert.accessibilityIdentifier = "foil-keyboard-insert-latest"
-        insert.setTitle("Insert latest", for: .normal)
-        insert.addTarget(self, action: #selector(insertLatest), for: .touchUpInside)
-        clear.accessibilityIdentifier = "foil-keyboard-clear-latest"
-        clear.setTitleColor(.systemIndigo, for: .normal)
-        clear.setTitleColor(.secondaryLabel, for: .highlighted)
-        clear.setTitle("Clear", for: .normal)
-        clear.addTarget(self, action: #selector(clearLatest), for: .touchUpInside)
-        fallback.setTitle("Use app", for: .normal)
-        fallback.accessibilityIdentifier = "foil-use-session"
-        fallback.addTarget(self, action: #selector(selectSession), for: .touchUpInside)
-        fallback.isHidden = true
-
+        inputView?.allowsSelfSizing = true
+        preferredContentSize = CGSize(width: view.bounds.width, height: Self.inputHeight)
+        configureControls()
         layoutKeyboard()
         configureTyping()
     }
@@ -92,11 +61,32 @@ class KeyboardViewController: UIInputViewController {
         super.viewWillAppear(animated)
         prefersTyping = false
         directMessage = nil
+        lastHealth = .distantPast
+        preparePresentation()
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        if refreshTimer == nil { preparePresentation() }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        // Safari can begin dismissing the full-screen placeholder, then
+        // resize it into the live keyboard without another appearance.
+        guard awaitingInputBounds, view.bounds.height > 0, view.bounds.height <= Self.inputHeight,
+              view.window?.windowScene?.activationState == .foregroundActive else { return }
+        preparePresentation()
+    }
+
+    private func preparePresentation() {
+        awaitingInputBounds = false
+        globe.isHidden = !needsInputModeSwitchKey
+        restoreLayout()
         directMac = nil
-        if hasFullAccess, let saved = FoilKeychainItem.keyboardMac.load() {
+        if hasFullAccess, let saved = pairingStore.load() {
             directMac = try? WiFiPairing(code: saved)
         }
-        lastHealth = .distantPast
         refresh()
         refreshTimer?.invalidate()
         refreshTimer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
@@ -106,7 +96,26 @@ class KeyboardViewController: UIInputViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        stopDirect()
+        awaitingInputBounds = view.bounds.height > Self.inputHeight && refreshTimer != nil
+        endPresentation()
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        awaitingInputBounds = false
+        if refreshTimer != nil { endPresentation() }
+    }
+
+    private func endPresentation() {
+        thumb.reset()
+        // Dismissal can cancel an upload after the user finished speaking.
+        // Never save a partial recording or an explicit Discard.
+        if directPhase == .sending, let id = directID, let mac = directMac, stillApproved(mac),
+           (try? history.retain(directAudio, id: id, mac: mac)) == true {
+            stopDirect(outcome: .cancelled)
+        } else {
+            stopDirect()
+        }
         directMac = nil
         meter.display(nil)
         refreshTimer?.invalidate()
@@ -127,11 +136,6 @@ class KeyboardViewController: UIInputViewController {
     override func selectionWillChange(_ textInput: UITextInput?) {
         super.selectionWillChange(textInput)
         target = nil
-    }
-
-    @objc func backspace() {
-        target = nil
-        textDocumentProxy.deleteBackward()
     }
 
     // An unattached proxy may return nil despite the nonoptional Swift UUID.
@@ -158,7 +162,7 @@ class KeyboardViewController: UIInputViewController {
         sessionRequest = nil
     }
 
-    @objc private func tapMic() {
+    @objc func tapMic() {
         guard hasFullAccess else { refresh(); return }
         if sessionRequest != nil { cancelHandoff(); refresh(); return }
         guard let state = channel.current() else {
@@ -192,14 +196,14 @@ class KeyboardViewController: UIInputViewController {
         textDocumentProxy.insertText(text)
     }
 
-    @objc private func insertLatest() {
+    @objc func insertLatest() {
         guard hasFullAccess, bridge.load().insertableTranscript() != nil else { return }
         target = nil
-        if let transcript = bridge.consumeTranscriptForInsertion() { deliver(transcript) }
+        if let transcript = bridge.consumeTranscriptForInsertion() { deliverTranscript(transcript) }
         refresh()
     }
 
-    @objc private func clearLatest() {
+    @objc func clearLatest() {
         guard hasFullAccess else { return }
         if directID != nil {
             stopDirect()
@@ -221,6 +225,7 @@ class KeyboardViewController: UIInputViewController {
     func refresh() {
         let now = Date()
         let access = hasFullAccess
+        if !access { thumb.reset() }
         let state = access ? channel.current(at: now) : nil
         var snapshot = access ? bridge.load() : .initial
         if let command = pending {
@@ -232,7 +237,7 @@ class KeyboardViewController: UIInputViewController {
                 pending = nil
                 if let target, let documentID, target.matches(snapshot, document: documentID),
                    let text = bridge.consumeTranscriptForInsertion(matching: target.request) {
-                    deliver(text)
+                    deliverTranscript(text)
                     if pendingUsesMac { DictationTrail().recordFromKeyboard(.insertion, target.request) }
                     snapshot = bridge.load()
                 }
@@ -271,7 +276,7 @@ class KeyboardViewController: UIInputViewController {
         canCancel = canCancel || directID != nil
         let clearTitle = canCancel ? "Discard" : "Clear"
         if clear.currentTitle != clearTitle { clear.setTitle(clearTitle, for: .normal) }
-        clear.isHidden = !canCancel && (snapshot.phase == .idle || state?.phase == .processing || recording)
+        clear.isHidden = !canCancel && !ready
         let available = access && state == nil && !ready && pending == nil
         if let request = sessionRequest, !available || !channel.isPending(request, at: now) { sessionRequest = nil }
         var title = "Start dictation"
@@ -291,14 +296,19 @@ class KeyboardViewController: UIInputViewController {
         mic.isHidden = direct
         #endif
         if direct {
-            updateTyping(access: access, canToggle: directPhase == .ready)
+            let idle = directPhase == .ready
+            thumb.update(at: now, since: directPhase == .recording ? directSince : nil, editing: idle, canOpen: idle && !prefersTyping)
+            updateTyping(access: access, canToggle: idle)
             guard showDirectStatus(now: now, title: &title, hint: &hint) else { return }
             status.text = title
-            detail.text = hint
+            detail.text = idle ? thumb.notice?.text ?? hint : hint
             return
         }
         meter.display(recording ? state?.level : nil)
-        updateTyping(access: access, canToggle: available || (state?.phase == .ready && pending == nil && !ready))
+        let idle = available || (state?.phase == .ready && pending == nil && !ready)
+        let start = recording ? state?.recordingDeadline?.addingTimeInterval(-KeyboardMicChannel.clipLimit) : nil
+        thumb.update(at: now, since: start, editing: idle, canOpen: idle && !prefersTyping && sessionRequest == nil)
+        updateTyping(access: access, canToggle: idle)
         if !access {
             title = "Full Access required"
             hint = "Enable Allow Full Access in Keyboard settings."
@@ -311,7 +321,7 @@ class KeyboardViewController: UIInputViewController {
             case .ready:
                 enabled = pending == nil
                 title = enabled ? ((state.usesGroq || state.usesMac) ? "Tap to dictate" : "Tap to test mic") : "Starting…"
-                hint = localError ?? state.note ?? (state.usesMac ? state.finishHint : route)
+                hint = localError ?? state.note ?? (state.usesMac && state.stopAfterPause ? state.finishHint : route)
             case .recording:
                 enabled = pending?.action == .start && pending?.request == state.request
                 title = enabled ? "Listening" : "Stopping…"
@@ -327,15 +337,14 @@ class KeyboardViewController: UIInputViewController {
             hint = directMessage
         }
         status.text = title
-        detail.text = hint
+        detail.text = idle && sessionRequest == nil ? thumb.notice?.text ?? hint : hint
         mic.isEnabled = enabled
         mic.accessibilityLabel = sessionRequest != nil ? "Cancel start" : (recording ? "Stop recording" : title)
         mic.accessibilityHint = hint
-        let tint: UIColor = recording ? .systemRed : (enabled ? .systemIndigo : .systemGray)
+        let tint: UIColor = recording ? .systemRed : (enabled ? ThumbControls.accent : .systemGray)
         mic.backgroundColor = tint
-        mic.layer.borderColor = UIColor.white.withAlphaComponent(0.22).cgColor
         mic.tintColor = .white
         let symbol = sessionRequest != nil ? "xmark" : recording ? "stop.fill" : (state?.phase == .processing ? "waveform" : "mic.fill")
-        mic.setImage(UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 40)), for: .normal)
+        mic.setImage(UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 32)), for: .normal)
     }
 }
