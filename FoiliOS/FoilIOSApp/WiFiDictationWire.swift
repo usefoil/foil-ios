@@ -130,7 +130,7 @@ enum WiFiActivityFrame {
 // suite on both sides before accepting any application bytes.
 @MainActor
 final class WiFiPipe {
-    static let maxAudio = 4 * 1024 * 1024
+    nonisolated static let maxAudio = 4 * 1024 * 1024
     static let maxReply = 256 * 1024
     private static let suite = tls_ciphersuite_t(rawValue: 0x00A8)! // TLS_PSK_WITH_AES_128_GCM_SHA256
     private let connection: NWConnection

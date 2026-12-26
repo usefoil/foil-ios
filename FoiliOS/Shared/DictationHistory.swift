@@ -25,9 +25,13 @@ struct DictationHistory: Sendable {
         var keepFailures = true
     }
 
+    // Never evict a still-recoverable recording to make space for a new one.
+    static let maxClips = 32
+
     struct Contents: Equatable {
         var entries: [Entry] = []
         var clips: [Clip] = []
+        var damaged: [UUID] = []
     }
 
     static let shared = DictationHistory(directory: FileManager.default.containerURL(
@@ -73,7 +77,9 @@ struct DictationHistory: Sendable {
 
     @discardableResult
     func retain(_ data: Data, id: UUID, mac: WiFiPairing, now: Date = Date()) throws -> Bool {
-        guard !data.isEmpty, try preferences().keepFailures else { return false }
+        guard !data.isEmpty, data.count <= WiFiPipe.maxAudio, try preferences().keepFailures else { return false }
+        let files = try FileManager.default.contentsOfDirectory(at: root(), includingPropertiesForKeys: nil)
+        guard try recordings(in: files, now: now).count < Self.maxClips else { throw CocoaError(.fileWriteOutOfSpace) }
         let clip = Clip(id: id, date: now, destination: Self.fingerprint(mac))
         try write(data, name: filename(clip))
         return true
@@ -81,6 +87,8 @@ struct DictationHistory: Sendable {
 
     func audio(_ clip: Clip, mac: WiFiPairing, now: Date = Date()) throws -> Data {
         guard clip.expires > now, clip.matches(mac) else { throw WiFiWireError.invalidPairing }
+        guard !FileManager.default.fileExists(atPath: try root().appending(path: clip.id.uuidString + ".json").path)
+        else { throw CocoaError(.fileReadNoSuchFile) }
         return try Data(contentsOf: root().appending(path: filename(clip)), options: .mappedIfSafe)
     }
 
@@ -92,6 +100,12 @@ struct DictationHistory: Sendable {
         try remove(id.uuidString + ".json")
     }
 
+    func clear(_ contents: Contents) throws {
+        for id in contents.entries.map(\.id) + contents.damaged {
+            try delete(id)
+        }
+    }
+
     private func remove(_ name: String) throws {
         let url = try root().appending(path: name)
         do { try FileManager.default.removeItem(at: url) }
@@ -101,43 +115,46 @@ struct DictationHistory: Sendable {
     func load(now: Date = Date()) throws -> Contents {
         let days = try preferences().days
         let files = try FileManager.default.contentsOfDirectory(at: root(), includingPropertiesForKeys: nil)
-        let names = Set(files.map(\.lastPathComponent))
         var result = Contents()
-        for url in files {
+        result.clips = try recordings(in: files, now: now)
+        for url in files where url.pathExtension == "json" {
             let name = url.deletingPathExtension().lastPathComponent
-            switch url.pathExtension {
-            case "json":
-                guard let id = UUID(uuidString: name) else { continue }
-                let entry: Entry
-                do { entry = try JSONDecoder().decode(Entry.self, from: Data(contentsOf: url)) }
-                catch CocoaError.fileReadNoSuchFile { continue }
-                catch is DecodingError {
-                    // Isolate a damaged item without hiding the rest of History.
-                    continue
-                }
-                guard entry.id == id else { continue }
-                if days > 0 && now.timeIntervalSince(entry.date) >= Double(days) * 86400 {
-                    try delete(id)
-                } else {
-                    result.entries.append(entry)
-                }
-            case "clip":
-                let parts = name.split(separator: "_")
-                guard parts.count == 3, let id = UUID(uuidString: String(parts[0])),
-                      let seconds = TimeInterval(parts[1]) else { continue }
-                let clip = Clip(id: id, date: Date(timeIntervalSince1970: seconds), destination: String(parts[2]))
-                // A crash between committing the transcript and removing the
-                // recording must never offer the same clip for a second retry.
-                if clip.expires <= now || names.contains(id.uuidString + ".json") {
-                    try discard(clip)
-                } else {
-                    result.clips.append(clip)
-                }
-            default: continue
+            guard let id = UUID(uuidString: name) else { continue }
+            let entry: Entry
+            do { entry = try JSONDecoder().decode(Entry.self, from: Data(contentsOf: url)) }
+            catch CocoaError.fileReadNoSuchFile { continue }
+            catch is DecodingError {
+                result.damaged.append(id)
+                continue
+            }
+            guard entry.id == id else { result.damaged.append(id); continue }
+            if days > 0 && now.timeIntervalSince(entry.date) >= Double(days) * 86400 {
+                try delete(id)
+            } else {
+                result.entries.append(entry)
             }
         }
         result.entries.sort { $0.date > $1.date }
-        result.clips.sort { $0.date > $1.date }
         return result
+    }
+
+    private func recordings(in files: [URL], now: Date) throws -> [Clip] {
+        let names = Set(files.map(\.lastPathComponent))
+        var clips: [Clip] = []
+        for url in files where url.pathExtension == "clip" {
+            let name = url.deletingPathExtension().lastPathComponent
+            let parts = name.split(separator: "_")
+            guard parts.count == 3, let id = UUID(uuidString: String(parts[0])),
+                  let seconds = TimeInterval(parts[1]) else { continue }
+            let clip = Clip(id: id, date: Date(timeIntervalSince1970: seconds), destination: String(parts[2]))
+            // A crash between committing the transcript and removing the
+            // recording must never offer the same clip for a second retry.
+            if clip.expires <= now || names.contains(id.uuidString + ".json") {
+                try discard(clip)
+            } else {
+                clips.append(clip)
+            }
+        }
+        return clips.sorted { $0.date > $1.date }
     }
 }

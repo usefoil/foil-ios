@@ -18,8 +18,11 @@ struct HistoryTabs: View {
         }
     }
 
+    @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var appearance
     @Environment(\.scenePhase) private var phase
+    @AppStorage("foil.keyboard.preferSessions") private var preferSessions = false
     @AppStorage("foil.dismissedInsertion") private var dismissed = ""
     @State private var page = Page.history
     @State private var sheet: Sheet?
@@ -27,6 +30,9 @@ struct HistoryTabs: View {
     @State private var preferences = DictationHistory.Preferences()
     @State private var query = ""
     @State private var clearing = false
+    @State private var deleting = false
+    @State private var shortening: Int?
+    @State private var loaded = false
     @State private var loading: Task<Void, Never>?
     @State private var storageError = false
     @State private var copied: UUID?
@@ -41,11 +47,11 @@ struct HistoryTabs: View {
                     TranscriptSheet(entry: entry, pending: pending, copy: { copy(entry) },
                         keep: { dismissed = entry.id.uuidString },
                         delete: { try store.delete(entry.id); reload() })
-                        .presentationDetents([.medium, .large])
+                        .presentationDetents(textSize.isAccessibilitySize || contents.clips.count > 1 ? [.large] : [.medium, .large])
                         .presentationDragIndicator(.visible)
                 case .recovery(let clip):
-                    RecoverySheet(provider: provider, clip: clip, refresh: reload)
-                        .presentationDetents([.medium, .large])
+                    RecoverySheet(provider: provider, clips: contents.clips, initial: clip, refresh: reload)
+                        .presentationDetents(textSize.isAccessibilitySize || contents.clips.count > 1 ? [.large] : [.medium, .large])
                         .presentationDragIndicator(.visible)
                 }
             }
@@ -87,6 +93,13 @@ struct HistoryTabs: View {
 
     private var connected: Bool { provider.verifiedMac != nil && provider.useMac }
 
+    private var connectionLabel: String {
+        guard provider.useMac else { return "Setup" }
+        if provider.mac == nil { return "Set up" }
+        if connected { return "Connected" }
+        return provider.connectionFailed ? "Offline" : "Checking…"
+    }
+
     private var history: some View {
         NavigationStack {
             transcriptList(contents.entries)
@@ -96,13 +109,15 @@ struct HistoryTabs: View {
                         Button(action: setup) {
                             HStack {
                                 Circle().fill(connected ? Color.green : .orange).frame(width: 8, height: 8)
-                                Text(provider.useMac ? (connected ? "Connected" : provider.mac == nil ? "Set up" : "Offline") : "Setup")
+                                Text(connectionLabel)
                                     .font(.subheadline)
                             }
                         }
                     }
                 }
-                .safeAreaInset(edge: .bottom) { recovery }
+                .safeAreaInset(edge: .bottom) {
+                    recovery.animation(reduceMotion ? nil : .snappy, value: contents.clips.count)
+                }
         }
     }
 
@@ -123,7 +138,7 @@ struct HistoryTabs: View {
                         HStack {
                             Button { sheet = .transcript(entry, pending: false) } label: {
                                 VStack(alignment: .leading, spacing: 5) {
-                                    Text(entry.text).lineLimit(3).foregroundStyle(.primary)
+                                    Text(entry.text).lineLimit(3).foregroundStyle(.primary).privacySensitive()
                                     Text(entry.date, style: .time).font(.caption).foregroundStyle(.secondary)
                                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                             }.buttonStyle(.plain)
@@ -140,7 +155,9 @@ struct HistoryTabs: View {
         .listStyle(.plain)
         .overlay {
             if rows.isEmpty {
-                if page == .search && !query.isEmpty {
+                if !loaded {
+                    ProgressView("Loading history…")
+                } else if page == .search && !query.isEmpty {
                     ContentUnavailableView.search(text: query)
                 } else {
                     ContentUnavailableView {
@@ -148,7 +165,9 @@ struct HistoryTabs: View {
                     } description: {
                         Text("Dictate with Foil Keyboard to save transcripts on this iPhone.")
                     } actions: {
-                        Button("Set up keyboard", action: setup).buttonStyle(.borderedProminent)
+                        if provider.mac == nil || !(provider.directEnabled || preferSessions) {
+                            Button("Set up keyboard", action: setup).buttonStyle(.borderedProminent)
+                        }
                     }
                 }
             }
@@ -164,9 +183,10 @@ struct HistoryTabs: View {
     @ViewBuilder private var recovery: some View {
         // A clip tied to an old pairing must not block another Mac's retry.
         if let clip = contents.clips.first(where: { $0.matches(provider.mac) }) ?? contents.clips.first {
-            recoveryButton(!clip.matches(provider.mac) ? "Recording saved" : connected ? "Transcription failed" : "Mac disconnected",
-                           detail: contents.clips.count == 1 ? clip.date.formatted(date: .abbreviated, time: .shortened) : "\(contents.clips.count) recordings saved",
-                           action: "Recover") { sheet = .recovery(clip) }
+            let multiple = contents.clips.count > 1
+            let title = multiple ? "\(contents.clips.count) recordings saved" : "Recording saved"
+            let detail = multiple ? "Choose a recording" : clip.date.formatted(date: .abbreviated, time: .shortened)
+            recoveryButton(title, detail: detail, action: "Recover") { sheet = .recovery(clip) }
         } else if let id = snapshot.dictationID, snapshot.phase == .complete, id.uuidString != dismissed,
                   let entry = contents.entries.first(where: { $0.id == id }) {
             recoveryButton("Ready to copy", detail: "Transcript saved", action: "Review") {
@@ -179,17 +199,25 @@ struct HistoryTabs: View {
                                 perform: @escaping () -> Void) -> some View {
         Button(action: perform) {
             HStack(spacing: 12) {
-                Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange).font(.title2)
+                Image(systemName: action == "Recover" ? "waveform" : "doc.on.doc")
+                    .foregroundStyle(.tint).font(.title2)
                 VStack(alignment: .leading) {
-                    Text(title).font(.headline)
-                    Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                    Text(textSize.isAccessibilitySize ? action : title).font(.headline)
+                    if !textSize.isAccessibilitySize {
+                        Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                    }
                 }
                 Spacer()
-                Text(action).font(.callout.weight(.semibold)).foregroundStyle(.tint)
+                if textSize.isAccessibilitySize {
+                    Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                } else {
+                    Text(action).font(.callout.weight(.semibold)).foregroundStyle(.tint)
+                }
             }
             .padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24))
             .shadow(color: .black.opacity(0.09), radius: 7)
         }.buttonStyle(.plain).padding(.horizontal).padding(.bottom, 6)
+            .accessibilityLabel("\(action), \(title), \(detail)")
     }
 
     private var settings: some View {
@@ -197,30 +225,46 @@ struct HistoryTabs: View {
             Form {
                 Section("Connection") {
                     Button("Keyboard setup", systemImage: "keyboard", action: setup)
-                    Button("Setup & tools", systemImage: "wrench.and.screwdriver", action: tools)
+                    Button("Dictation & privacy", systemImage: "slider.horizontal.3", action: tools)
                 }
                 Section {
                     Picker("Keep transcripts", selection: Binding(get: { preferences.days }, set: { days in
-                        var updated = preferences
-                        updated.days = days
-                        configure(updated)
+                        if days > 0 && (preferences.days == 0 || days < preferences.days) {
+                            shortening = days
+                        } else {
+                            setRetention(days)
+                        }
                     })) {
                         Text("1 day").tag(1)
                         Text("7 days").tag(7)
                         Text("30 days").tag(30)
                         Text("Forever").tag(0)
                     }
+                    .alert("Delete older transcripts?",
+                        isPresented: Binding(get: { shortening != nil }, set: { if !$0 { shortening = nil } }),
+                        presenting: shortening) { days in
+                        Button("Keep only the last \(days == 1 ? "day" : "\(days) days")", role: .destructive) {
+                            setRetention(days)
+                        }
+                        Button("Cancel", role: .cancel) {}
+                    } message: { _ in
+                        Text("Older transcripts will be permanently deleted from this iPhone.")
+                    }
                     Button("Clear history", role: .destructive) { clearing = true }
-                        .disabled(contents.entries.isEmpty)
-                        .confirmationDialog("Delete all saved transcripts on this iPhone?", isPresented: $clearing, titleVisibility: .visible) {
+                        .disabled(deleting || (contents.entries.isEmpty && contents.damaged.isEmpty))
+                        .alert("Delete all saved transcripts on this iPhone?", isPresented: $clearing) {
+                            Button("Cancel", role: .cancel) {}
                             Button("Clear history", role: .destructive) {
-                                do { for entry in contents.entries { try store.delete(entry.id) } }
-                                catch { storageError = true }
-                                reload()
+                                deleting = true
+                                Task { [contents, store] in
+                                    defer { deleting = false; reload() }
+                                    do { try await Task.detached { try store.clear(contents) }.value }
+                                    catch { storageError = true }
+                                }
                             }
                         }
                 } header: { Text("History") } footer: {
-                    Text("Transcripts stay on this iPhone. Shortening retention deletes older entries. Clearing history leaves keyboard results and failed recordings alone.")
+                    Text("History stays on this iPhone. Clearing it leaves keyboard results and saved recordings in place.")
                 }
                 Section {
                     Toggle("Keep failed recordings", isOn: Binding(get: { preferences.keepFailures }, set: { enabled in
@@ -229,10 +273,16 @@ struct HistoryTabs: View {
                         configure(updated)
                     }))
                 } header: { Text("Recovery") } footer: {
-                    Text("Save new failed Mac recordings on this iPhone for up to 24 hours. Foil removes them after a successful retry or when you discard them.")
+                    Text("If your Mac can’t transcribe a recording, retry it here within 24 hours. Retrying successfully or discarding deletes the audio.")
                 }
             }.navigationTitle("Settings")
         }
+    }
+
+    private func setRetention(_ days: Int) {
+        var updated = preferences
+        updated.days = days
+        configure(updated)
     }
 
     private func configure(_ updated: DictationHistory.Preferences) {
@@ -249,8 +299,9 @@ struct HistoryTabs: View {
                 }.value
                 guard !Task.isCancelled else { return }
                 preferences = result.0
+                loaded = true
                 contents = result.1
-                if case .recovery(let clip) = sheet, !contents.clips.contains(clip), !provider.retrying {
+                if case .recovery = sheet, contents.clips.isEmpty, !provider.retrying {
                     sheet = nil
                 }
                 if case .transcript(let entry, _) = sheet, !contents.entries.contains(entry) {
@@ -263,6 +314,6 @@ struct HistoryTabs: View {
     private func copy(_ entry: DictationHistory.Entry) {
         UIPasteboard.general.string = entry.text
         if snapshot.dictationID == entry.id { dismissed = entry.id.uuidString }
-        withAnimation { copied = entry.id }
+        withAnimation(reduceMotion ? nil : .default) { copied = entry.id }
     }
 }

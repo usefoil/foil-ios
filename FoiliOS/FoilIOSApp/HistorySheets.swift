@@ -13,7 +13,7 @@ struct TranscriptSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                Text(entry.text).font(.title3).textSelection(.enabled)
+                Text(entry.text).font(.title3).textSelection(.enabled).privacySensitive()
                     .frame(maxWidth: .infinity, alignment: .leading).padding()
             }
             .safeAreaInset(edge: .bottom) {
@@ -25,13 +25,15 @@ struct TranscriptSheet: View {
                         Button("Keep in History") { keep(); dismiss() }
                     } else {
                         Button("Delete dictation", role: .destructive) { confirming = true }
-                            .confirmationDialog("Delete this transcript?", isPresented: $confirming, titleVisibility: .visible) {
+                            .alert("Delete this transcript?", isPresented: $confirming) {
+                                Button("Cancel", role: .cancel) {}
                                 Button("Delete", role: .destructive) {
                                     do { try delete(); dismiss() } catch { failed = true }
                                 }
                             }
                     }
-                }.controlSize(.large).padding()
+                }.controlSize(.large).frame(maxWidth: .infinity).padding()
+                    .background(.regularMaterial)
             }
             .alert("Couldn’t delete transcript", isPresented: $failed) { Button("OK") {} }
             .navigationTitle(entry.date.formatted(date: .abbreviated, time: .shortened))
@@ -43,7 +45,12 @@ struct TranscriptSheet: View {
 
 struct RecoverySheet: View {
     @ObservedObject var provider: TranscriptionController
-    let clip: DictationHistory.Clip
+    let clips: [DictationHistory.Clip]
+    let initial: DictationHistory.Clip
+    @State private var selectedID: UUID?
+    private var clip: DictationHistory.Clip {
+        clips.first { $0.id == selectedID } ?? clips.first { $0.id == initial.id } ?? clips.first ?? initial
+    }
     let refresh: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var confirming = false
@@ -57,13 +64,33 @@ struct RecoverySheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(clip.date.formatted(date: .abbreviated, time: .shortened)).font(.headline)
+                    if clips.count > 1 {
+                        Text("Choose a recording").font(.headline)
+                        ForEach(clips) { item in
+                            Button {
+                                selectedID = item.id
+                                problem = nil
+                            } label: {
+                                HStack {
+                                    Text(item.date.formatted(date: .abbreviated, time: .standard))
+                                        .multilineTextAlignment(.leading)
+                                    Spacer()
+                                    Image(systemName: item.id == clip.id ? "checkmark.circle.fill" : "circle")
+                                }.frame(minHeight: 44).contentShape(Rectangle())
+                            }
+                            .disabled(working)
+                            .accessibilityAddTraits(item.id == clip.id ? .isSelected : [])
+                            Divider()
+                        }
+                    } else {
+                        Text(clip.date.formatted(date: .abbreviated, time: .shortened)).font(.headline)
+                    }
                     if !approved {
-                        Text("Only the original Mac pairing can receive this recording.")
+                        Text("This recording needs its original Mac pairing. You can keep it here or discard it.")
                     } else if !connected {
                         Text("Open Foil on your Mac and connect both devices to the same Wi-Fi network.")
                     }
-                    Text("Saved on this iPhone until \(clip.expires.formatted(date: .abbreviated, time: .shortened)).")
+                    Text("Available until \(clip.expires.formatted(date: .abbreviated, time: .shortened)).")
                         .foregroundStyle(.secondary)
                     if let problem { Text(problem).foregroundStyle(.red) }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding()
@@ -79,19 +106,24 @@ struct RecoverySheet: View {
                     }
                     Button("Discard recording", role: .destructive) { confirming = true }
                         .disabled(working)
-                        .confirmationDialog("Discard this recording?", isPresented: $confirming, titleVisibility: .visible) {
+                        .alert("Discard this recording?", isPresented: $confirming) {
+                            Button("Cancel", role: .cancel) {}
                             Button("Discard", role: .destructive) {
                                 do { try provider.history.discard(clip); refresh(); dismiss() }
                                 catch { problem = "Couldn’t discard this recording." }
                             }
                         }
-                }.controlSize(.large).padding()
+                }.controlSize(.large).frame(maxWidth: .infinity).padding()
+                    .background(.regularMaterial)
             }
             .navigationTitle("Recover dictation")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { dismiss() }.disabled(working) }
         }
         .interactiveDismissDisabled(working)
+        .onChange(of: clips) { _, items in
+            if !items.contains(where: { $0.id == (selectedID ?? initial.id) }) && !working { dismiss() }
+        }
     }
 
     private func recover() async {

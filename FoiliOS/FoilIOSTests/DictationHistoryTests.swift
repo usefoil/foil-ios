@@ -58,6 +58,8 @@ final class DictationHistoryTests: XCTestCase {
         let contents = try store.load(now: now.addingTimeInterval(86400))
         XCTAssertTrue(contents.clips.isEmpty)
         XCTAssertEqual(contents.entries.map(\.text), ["Intact"])
+        try store.clear(contents)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: bad.path))
     }
 
     func testInterruptedCommitDoesNotReplayAndDiscardIsScoped() throws {
@@ -72,5 +74,130 @@ final class DictationHistoryTests: XCTestCase {
         XCTAssertNotEqual(clip.id, id)
         try store.discard(clip)
         XCTAssertEqual(try store.load().entries.map(\.text), ["Recovered"])
+    }
+}
+
+extension DictationHistoryTests {
+    func testRepeatedExpiryBoundariesAndIndefiniteRetention() throws {
+        for days in [1, 7, 30, 0] {
+            let store = temporaryHistory()
+            try store.configure(.init(days: days))
+            let cutoff = now.addingTimeInterval(Double(days == 0 ? 3650 : days) * 86400)
+            try store.save("Exact", id: UUID(), now: now)
+            try store.save("Older", id: UUID(), now: now.addingTimeInterval(-1))
+            try store.save("Newer", id: UUID(), now: now.addingTimeInterval(1))
+            let expected = days == 0 ? ["Newer", "Exact", "Older"] : ["Newer"]
+            XCTAssertEqual(try store.load(now: cutoff).entries.map(\.text), expected)
+            XCTAssertEqual(try store.load(now: now).entries.map(\.text), expected)
+        }
+    }
+
+    func testConcurrentWritersKeepDistinctIDsAndExactText() async throws {
+        let store = temporaryHistory()
+        let ids = (0..<30).map { _ in UUID() }
+        let text = String(repeating: "Café ☕️ 東京\n", count: 100)
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for id in ids {
+                group.addTask {
+                    let writer = DictationHistory(directory: store.directory)
+                    try writer.save(text, id: id)
+                    _ = try writer.load()
+                }
+            }
+            try await group.waitForAll()
+        }
+        for _ in 0..<10 {
+            let entries = try DictationHistory(directory: store.directory).load().entries
+            XCTAssertEqual(Set(entries.map(\.id)), Set(ids))
+            XCTAssertEqual(entries.count, ids.count)
+            XCTAssertTrue(entries.allSatisfy { $0.text.utf8.elementsEqual(text.utf8) })
+        }
+    }
+
+    func testHistoryVolumeAndSearch() throws {
+        let store = temporaryHistory()
+        let count = 5000
+        for i in 1...count {
+            try store.save("Fixture \(i) résumé " + (i.isMultiple(of: 5) ? "Ferry" : "Trail"), id: UUID())
+            guard [1, 25, 250, 1000, 5000].contains(i) else { continue }
+            let clock = ContinuousClock()
+            let start = clock.now
+            let entries = try store.load().entries
+            let loaded = clock.now
+            let matches = entries.filter { $0.text.localizedCaseInsensitiveContains("ferry") }
+            print("History \(i) read \(loaded - start) filter \(clock.now - loaded)")
+            XCTAssertEqual(entries.count, i)
+            XCTAssertEqual(matches.count, i / 5)
+        }
+    }
+}
+
+extension DictationHistoryTests {
+    func testFullRecoveryKeepsOldestUntilExpiryAndClearDoesNotEraseNewWrites() throws {
+        let store = temporaryHistory()
+        let mac = try pairing(1)
+        for _ in 0..<DictationHistory.maxClips {
+            try store.retain(audio, id: UUID(), mac: mac, now: now)
+        }
+        XCTAssertThrowsError(try store.retain(audio, id: UUID(), mac: mac, now: now))
+        try store.save("Old", id: UUID(), now: now)
+        let snapshot = try store.load(now: now)
+        try store.save("New", id: UUID(), now: now)
+        try store.clear(snapshot)
+        XCTAssertEqual(try store.load(now: now).entries.map(\.text), ["New"])
+        XCTAssertEqual(try store.load(now: now).clips.count, DictationHistory.maxClips)
+        let later = now.addingTimeInterval(86401)
+        try store.retain(audio, id: UUID(), mac: mac, now: later)
+        XCTAssertEqual(try store.load(now: later).clips.count, 1)
+    }
+}
+
+extension DictationHistoryTests {
+    @MainActor
+    func testRepeatedRecoveryRejectsDuplicateSubmissionAndPreservesNewerResult() async throws {
+        let store = temporaryHistory()
+        let mac = try pairing(7)
+        let key = FoilKeychainItem(service: "test.foil.history", account: UUID().uuidString)
+        let keyboard = FoilKeychainItem(service: "test.foil.keyboard", account: UUID().uuidString)
+        try key.save(mac.code)
+        let bridge = FoilKeyboardBridge()
+        defer { try? key.clear(); bridge.reset() }
+        bridge.complete(transcript: "Other result")
+        var uploads = 0
+        var fail = true
+        let provider = TranscriptionController(history: store, client: ForbiddenCloudProvider(),
+                                               macStore: key, keyboardStore: keyboard, macRequest: { data, destination in
+            XCTAssertEqual(destination, mac)
+            XCTAssertEqual(data, self.audio)
+            uploads += 1
+            try await Task.sleep(for: .milliseconds(10))
+            if fail { throw WiFiWireError.unavailable }
+            return WiFiReply(state: .complete, text: "Recovered")
+        })
+        provider.useMac = true
+        for index in 1...10 {
+            let id = UUID()
+            try store.retain(audio, id: id, mac: mac)
+            let clip = try XCTUnwrap(store.load().clips.first)
+            fail = true
+            do {
+                try await provider.retryMac(clip)
+                XCTFail("Unexpected success")
+            } catch WiFiWireError.unavailable {}
+            XCTAssertEqual(try store.audio(clip, mac: mac), audio)
+            fail = false
+            let pending = Task { try await provider.retryMac(clip) }
+            for _ in 0..<100 where !provider.retrying { await Task.yield() }
+            XCTAssertTrue(provider.retrying)
+            do {
+                try await provider.retryMac(clip)
+                XCTFail("Duplicate accepted")
+            } catch WiFiWireError.invalidPairing {}
+            try await pending.value
+            XCTAssertEqual(try store.load().entries.count, index)
+            XCTAssertTrue(try store.load().clips.isEmpty)
+            XCTAssertEqual(uploads, 2 * index)
+            XCTAssertEqual(bridge.load().insertableTranscript(), "Other result")
+        }
     }
 }
