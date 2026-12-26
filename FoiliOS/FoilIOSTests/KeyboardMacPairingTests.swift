@@ -140,15 +140,16 @@ final class KeyboardMacPairingTests: XCTestCase {
         XCTAssertEqual(store.load(), approved.code)
     }
 
-    func testPairOnlyAfterSuccessfulCheckAndRetryRequiresManualInsertion() async throws {
+    func testPairOnlyAfterSuccessfulCheckAndRetryPreservesNewerKeyboardResult() async throws {
         bridge.reset()
         let store = FoilKeychainItem(service: "test.foil.wifi", account: UUID().uuidString)
         let pairing = try WiFiPairing(address: "192.168.1.2", port: 1234, key: Data(repeating: 7, count: 32))
         let invite = WiFiInvitation(endpoint: try WiFiPairing(address: "192.168.1.2", port: 1235, key: Data(repeating: 6, count: 32)))
         let join = WiFiJoin(name: "Test phone")
         var online = false
+        let history = temporaryHistory()
         let provider = TranscriptionController(
-            client: ForbiddenCloudProvider(), environment: ["GROQ_API_KEY": "fixture"], macStore: store,
+            history: history, client: ForbiddenCloudProvider(), environment: ["GROQ_API_KEY": "fixture"], macStore: store,
             macJoin: { invitation, request in
                 XCTAssertEqual(invitation, invite)
                 XCTAssertEqual(request, join)
@@ -179,19 +180,32 @@ final class KeyboardMacPairingTests: XCTestCase {
         online = false
         try Data("fixture".utf8).write(to: url)
         await provider.transcribeLatestRecording(url, dictationID: UUID())
-        XCTAssertEqual(provider.macRetryURL, url)
+        let clip = try XCTUnwrap(history.load().clips.first)
+        bridge.complete(transcript: "Newer result")
+        let relaunched = TranscriptionController(history: DictationHistory(directory: history.directory),
+                                                 client: ForbiddenCloudProvider(), macStore: store, macRequest: { audio, target in
+            XCTAssertEqual(target, pairing)
+            XCTAssertEqual(audio, Data("fixture".utf8))
+            guard online else { throw WiFiWireError.unavailable }
+            return WiFiReply(state: .complete, text: "Synthetic phrase")
+        })
+        relaunched.useMac = true
+        do {
+            try await relaunched.retryMac(clip)
+            XCTFail("A failed retry must not consume the clip")
+        } catch WiFiWireError.unavailable {}
+        XCTAssertEqual(try history.load().clips, [clip])
+        XCTAssertTrue(try history.load().entries.isEmpty)
         online = true
-        await provider.retryMac()
-        XCTAssertNil(provider.macRetryURL)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
-        let snapshot = bridge.load()
-        XCTAssertNil(snapshot.dictationID)
-        XCTAssertEqual(snapshot.insertableTranscript(), "Synthetic phrase")
+        try await relaunched.retryMac(clip)
+        XCTAssertTrue(try history.load().clips.isEmpty)
+        XCTAssertEqual(try history.load().entries.map(\.text), ["Synthetic phrase"])
+        XCTAssertEqual(bridge.load().insertableTranscript(), "Newer result")
         try provider.forgetMac()
         XCTAssertNil(store.load())
     }
 
-    func testUnpairedMacNeverUsesConfiguredGroqAndRetainsClipUntilDiscard() async throws {
+    func testMissingDestinationCannotSendToCloudOrSaveForAnotherMac() async throws {
         bridge.reset()
         let input = SyntheticInput()
         let channel = KeyboardMicChannel()
@@ -201,7 +215,7 @@ final class KeyboardMacPairingTests: XCTestCase {
             macStore: .init(service: "test.foil.wifi", account: UUID().uuidString)
         )
         provider.useMac = true
-        defer { session.end(); provider.discardRetry(); bridge.reset() }
+        defer { session.end(); bridge.reset() }
         await session.arm(provider: provider, pause: .normal)
         XCTAssertFalse(input.running)
         XCTAssertNil(session.status)
@@ -219,13 +233,9 @@ final class KeyboardMacPairingTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(10))
         }
         XCTAssertFalse(input.running)
-        XCTAssertEqual(provider.macRetryURL, input.url)
+        XCTAssertNil(provider.savedFailure)
         XCTAssertNil(bridge.load().insertableTranscript())
-        await provider.retryMac()
-        XCTAssertEqual(try Data(contentsOf: input.url), Data("fixture".utf8))
         XCTAssertEqual(provider.status, "Mac unavailable")
-        provider.discardRetry()
         XCTAssertFalse(FileManager.default.fileExists(atPath: input.url.path))
-        XCTAssertNil(provider.macRetryURL)
     }
 }

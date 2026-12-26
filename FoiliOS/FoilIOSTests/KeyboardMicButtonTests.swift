@@ -33,13 +33,14 @@ final class KeyboardMicButtonTests: XCTestCase {
         XCTAssertFalse(retry.isFresh(at: started.addingTimeInterval(120)))
     }
 
-    func testDirectReplyIsSingleUseAndBoundToVisibleUnchangedField() {
+    func testDirectReplyIsSingleUseAndBoundToVisibleUnchangedField() throws {
         let bridge = FoilKeyboardBridge()
         defer { bridge.reset() }
         for change in ["none", "document", "selection", "dismissal", "revoked", "newer"] {
             bridge.reset()
             let keyboard = TestKeyboard()
             keyboard.allowed = true
+            keyboard.history = temporaryHistory()
             let request = UUID(), document = UUID()
             keyboard.field = document
             keyboard.directID = request
@@ -59,9 +60,37 @@ final class KeyboardMicButtonTests: XCTestCase {
             XCTAssertEqual(keyboard.insertions, change == "none" ? ["Phrase"] : [], change)
             let expected = ["document", "selection"].contains(change) ? "Phrase" : (change == "newer" ? "Keep" : nil)
             XCTAssertEqual(bridge.load().insertableTranscript(), expected, change)
+            let saved = try keyboard.history.load().entries
+            XCTAssertEqual(saved.map(\.text), ["dismissal", "revoked"].contains(change) ? [] : ["Phrase"], change)
         }
     }
 
+
+    func testDismissalOnlyRetainsApprovedFinishedUploads() throws {
+        let mac = try WiFiPairing(address: "192.168.1.9", port: 4321, key: Data(repeating: 2, count: 32))
+        let pairing = FoilKeychainItem(service: "test.foil.dismissal", account: UUID().uuidString)
+        try pairing.save(mac.code)
+        defer { try? pairing.clear() }
+        for state in ["sending", "recording", "revoked", "discard", "disabled"] {
+            let keyboard = TestKeyboard()
+            keyboard.channel.close()
+            keyboard.allowed = state != "revoked"
+            keyboard.history = temporaryHistory()
+            keyboard.pairingStore = pairing
+            keyboard.directMac = mac
+            keyboard.directPhase = state == "recording" ? .recording : .sending
+            keyboard.directID = UUID()
+            keyboard.directAudio = Data("fixture".utf8)
+            if state == "disabled" { try keyboard.history.configure(.init(keepFailures: false)) }
+            if state == "discard" { keyboard.stopDirect() }
+            keyboard.viewWillDisappear(false)
+            let clips = try keyboard.history.load().clips
+            XCTAssertEqual(clips.count, state == "sending" ? 1 : 0, state)
+            if let clip = clips.first {
+                XCTAssertEqual(try keyboard.history.audio(clip, mac: mac), Data("fixture".utf8))
+            }
+        }
+    }
 
     func testSessionLinkRequiresFreshMatchingKeyboardTapAndCanOnlyBeUsedOnce() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

@@ -90,7 +90,7 @@ extension KeyboardViewController {
     }
 
     func stillApproved(_ mac: WiFiPairing) -> Bool {
-        hasFullAccess && channel.current() == nil && FoilKeychainItem.keyboardMac.load() == mac.code
+        hasFullAccess && channel.current() == nil && pairingStore.load() == mac.code
             && bridge.load().insertableTranscript() == nil
     }
 
@@ -131,7 +131,6 @@ extension KeyboardViewController {
                 return
             }
             let audio = directAudio
-            directAudio = Data()
             directPhase = .sending
             transfer = Task { [weak self] in
                 let transport = LocalMacTransport(mac: mac) { try await WiFiPipe.request($0, pairing: $1) }
@@ -150,8 +149,14 @@ extension KeyboardViewController {
                     self.refresh()
                 } catch {
                     guard let self, !Task.isCancelled, self.directID == id else { return }
-                    self.directMessage = (error as? WiFiWireError) == .noSpeech
-                        ? "No speech detected. Try again." : "Mac unavailable. Check Wi-Fi and try again."
+                    if (error as? WiFiWireError) == .noSpeech {
+                        self.directMessage = "No speech detected. Try again."
+                    } else if self.stillApproved(mac),
+                              (try? self.history.retain(audio, id: id, mac: mac)) == true {
+                        self.directMessage = "Recording saved. Retry in Foil History."
+                    } else {
+                        self.directMessage = "Mac unavailable. Check Wi-Fi and try again."
+                    }
                     self.stopDirect(outcome: (error as? WiFiWireError) == .noSpeech ? .noSpeech : .failed)
                     self.refresh()
                 }
@@ -170,9 +175,11 @@ extension KeyboardViewController {
     }
 
     func finishDirect(_ text: String, request: UUID) {
-        guard directID == request, directPhase == .sending, hasFullAccess,
-              bridge.load().insertableTranscript() == nil else { return }
+        guard directID == request, directPhase == .sending, hasFullAccess else { return }
         directID = nil
+        do { try history.save(text, id: request) }
+        catch { directMessage = "Couldn’t save to History." }
+        guard bridge.load().insertableTranscript() == nil else { return }
         bridge.complete(transcript: text, dictationID: request)
         if let document = documentID, target?.matches(bridge.load(), document: document) == true,
            let result = bridge.consumeTranscriptForInsertion(matching: request) {

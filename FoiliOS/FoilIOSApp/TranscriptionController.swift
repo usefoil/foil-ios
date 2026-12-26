@@ -13,8 +13,9 @@ final class TranscriptionController: ObservableObject {
     @Published private(set) var directError: String?
     private let keyboardStore: FoilKeychainItem
     @Published private(set) var mac: WiFiPairing?
-    @Published private(set) var macRetryURL: URL?
-    private var retryDestination: WiFiPairing?
+    let history: DictationHistory
+    @Published private(set) var retrying = false
+    private(set) var savedFailure: UUID?
     @Published private(set) var lastMacCheck: Date?
     private let macStore: FoilKeychainItem
     private let macJoin: @MainActor (WiFiInvitation, WiFiJoin) async throws -> WiFiPairing
@@ -28,6 +29,7 @@ final class TranscriptionController: ObservableObject {
     private let environment: [String: String]
 
     init(
+        history: DictationHistory = .shared,
         client: any FoilTranscriptionProviding = FoilTranscriptionClient(),
         credentialStore: any FoilCredentialProviding = FoilCredentialStore.shared,
         environment: [String: String] = ProcessInfo.processInfo.environment,
@@ -40,6 +42,7 @@ final class TranscriptionController: ObservableObject {
             try await WiFiPipe.request($0, pairing: $1)
         }
     ) {
+        self.history = history
         self.macJoin = macJoin
         self.transport = { LocalMacTransport(mac: $0, request: macRequest) }
         self.macStore = macStore
@@ -155,37 +158,31 @@ final class TranscriptionController: ObservableObject {
         connectionFailed = false
     }
 
-    func discardRetry() {
-        if let macRetryURL {
-            try? FileManager.default.removeItem(at: macRetryURL)
-            if status == "Mac unavailable" {
-                bridge.reset()
-                status = "Transcription idle"
-                recoveryMessage = nil
-            }
+    // Recovery is a history operation. Never replace a newer keyboard
+    // result or implicitly insert recovered text into the current field.
+    func retryMac(_ clip: DictationHistory.Clip) async throws {
+        guard !retrying, status != "Transcribing", useMac, let mac, clip.matches(mac) else {
+            throw WiFiWireError.invalidPairing
         }
-        macRetryURL = nil
-        retryDestination = nil
+        retrying = true
+        defer { retrying = false }
+        let data = try history.audio(clip, mac: mac)
+        let request = UUID()
+        let payload = verifiedMac?.activityVersion == 1 ? try WiFiActivityFrame.tag(data, request: request) : data
+        let text = try await transport(mac).transcribe(payload)
+        try Task.checkCancellation()
+        guard self.mac == mac && useMac else { throw WiFiWireError.invalidPairing }
+        guard FoilTranscriptQuality.isAcceptable(text) else { throw WiFiWireError.noSpeech }
+        try history.save(text, id: clip.id)
+        try history.discard(clip)
     }
 
-    var retryMatchesMac: Bool {
-        useMac && mac != nil && retryDestination == mac
-    }
-
-    var canRetryOnMac: Bool {
-        macRetryURL != nil && retryMatchesMac && status != "Transcribing"
-    }
-
-    func retryMac() async {
-        guard let url = macRetryURL, canRetryOnMac else { return }
-        await transcribeOnMac(url, dictationID: nil)
-    }
-
-    private func transcribeOnMac(_ url: URL, dictationID: UUID?) async {
+    private func transcribeOnMac(_ url: URL, dictationID: UUID?, practice: Bool) async {
         status = "Transcribing"
         recoveryMessage = nil
         providerRecoveryKind = nil
         bridge.save(.init(phase: .processing, message: "Transcribing on your Mac…", updatedAt: Date()))
+        savedFailure = nil
         let destination = mac
         let request = dictationID ?? UUID()
         let trail = DictationTrail()
@@ -200,35 +197,39 @@ final class TranscriptionController: ObservableObject {
             lastMacCheck = Date()
             trail.record(.received, request)
             status = "Transcribed on Mac"
+            if !practice { saveHistory(text, id: request) }
             bridge.complete(transcript: text, message: "Mac transcript ready.", dictationID: dictationID)
-            if macRetryURL == url { discardRetry() }
         } catch {
             guard !Task.isCancelled else { trail.record(.cancelled, request); return }
             if case WiFiWireError.noSpeech = error {
                 trail.record(.noSpeech, request)
-                if macRetryURL == url { discardRetry() }
                 status = "No speech detected"
                 recoveryMessage = "Try recording again."
             } else {
                 trail.record(.failed, request)
-                if dictationID != nil {
-                    retryDestination = destination
-                    macRetryURL = url
+                if !practice, let destination, let data = try? Data(contentsOf: url, options: .mappedIfSafe),
+                   (try? history.retain(data, id: request, mac: destination)) == true {
+                    savedFailure = request
                 }
                 verifiedMac = nil
                 connectionFailed = true
                 status = "Mac unavailable"
-                recoveryMessage = "Check Wi-Fi, Mac sharing and the local model. Retry in Foil."
+                recoveryMessage = savedFailure == nil ? "Check your Mac and record again." : "Retry in Foil History."
             }
             bridge.fail(message: status + ". Return to Foil.")
         }
+    }
+
+    private func saveHistory(_ text: String, id: UUID) {
+        do { try history.save(text, id: id) }
+        catch { recoveryMessage = "Couldn’t save to History. Insert or copy the result now." }
     }
 
     func cancelKeyboardTranscription() {
         if status == "Transcribing" { status = "Transcription canceled" }
     }
 
-    func transcribeLatestRecording(_ recordingURL: URL?, dictationID: UUID? = nil) async {
+    func transcribeLatestRecording(_ recordingURL: URL?, dictationID: UUID? = nil, practice: Bool = false) async {
         guard let recordingURL else {
             status = TranscriptionError.missingRecording.localizedDescription
             recoveryMessage = "Record first, then tap Transcribe."
@@ -236,7 +237,7 @@ final class TranscriptionController: ObservableObject {
             return
         }
         if useMac {
-            await transcribeOnMac(recordingURL, dictationID: dictationID)
+            await transcribeOnMac(recordingURL, dictationID: dictationID, practice: practice)
             return
         }
         guard let apiKey else {
@@ -273,6 +274,7 @@ final class TranscriptionController: ObservableObject {
             status = "Transcription complete"
             recoveryMessage = nil
             providerRecoveryKind = nil
+            if !practice { saveHistory(transcript, id: dictationID ?? UUID()) }
             bridge.complete(transcript: finalTranscript, message: "Groq transcript ready. Switch back and tap Insert latest.", dictationID: dictationID)
         } catch {
             guard !Task.isCancelled else { return }

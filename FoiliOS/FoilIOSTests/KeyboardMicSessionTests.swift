@@ -205,9 +205,10 @@ final class KeyboardMicSessionTests: XCTestCase {
         try Data("fixture".utf8).write(to: url)
         defer { try? store.clear(); try? FileManager.default.removeItem(at: url); bridge.reset() }
         var online = false
+        let history = temporaryHistory()
         var uploads = 0
         var checks = 0
-        let provider = TranscriptionController(client: ForbiddenCloudProvider(), macStore: store, macRequest: { audio, target in
+        let provider = TranscriptionController(history: history, client: ForbiddenCloudProvider(), macStore: store, macRequest: { audio, target in
             XCTAssertEqual(target, saved)
             if audio.isEmpty { checks += 1 } else { uploads += 1 }
             guard online else { throw WiFiWireError.unavailable }
@@ -215,7 +216,7 @@ final class KeyboardMicSessionTests: XCTestCase {
         })
         provider.useMac = true
         await provider.transcribeLatestRecording(url, dictationID: UUID())
-        XCTAssertEqual(provider.macRetryURL, url)
+        let clip = try XCTUnwrap(history.load().clips.first)
         var delays: [Duration] = []
         await provider.monitorMac { delay in
             delays.append(delay)
@@ -227,14 +228,15 @@ final class KeyboardMicSessionTests: XCTestCase {
         XCTAssertEqual(uploads, 1)
         XCTAssertNotNil(provider.lastMacCheck)
         XCTAssertEqual(provider.verifiedMac?.model, "Fixture")
-        XCTAssertTrue(provider.canRetryOnMac)
-        XCTAssertEqual(provider.macRetryURL, url)
+        XCTAssertEqual(try history.audio(clip, mac: saved), Data("fixture".utf8))
         try provider.forgetMac()
-        XCTAssertFalse(provider.canRetryOnMac)
-        await provider.retryMac()
+        do {
+            try await provider.retryMac(clip)
+            XCTFail("Sent audio after forgetting the Mac")
+        } catch WiFiWireError.invalidPairing {}
         XCTAssertEqual(uploads, 1)
-        provider.discardRetry()
-        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+        try history.discard(clip)
+        XCTAssertTrue(try history.load().clips.isEmpty)
     }
 
     func testMacCheckDoesNotConfuseSavedWithReady() async throws {

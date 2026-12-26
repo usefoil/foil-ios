@@ -1,5 +1,5 @@
 Foil Dictation for iPhone
-December 24, 2026
+December 25, 2026
 
 Your choice of transcription service
 By default, Foil sends a finished dictation over encrypted Wi-Fi to the Mac you approve. Your Mac runs speech recognition locally and returns the text. Foil does not switch to a cloud service if your Mac becomes unavailable. Foil’s developer does not receive these recordings or transcripts.
@@ -19,11 +19,14 @@ If you choose Groq, Foil sends the recording and your API key to Groq over HTTPS
 Storage and deletion
 Foil keeps credentials in the device Keychain. Use Setup & tools to forget a Mac or clear a Groq key. Revoke the iPhone on the Mac to remove its approval there. An uninserted transcript can remain in shared app storage until you insert, clear or replace it. The app also stores preferences and local diagnostic counts.
 
+History on this iPhone
+Foil and its keyboard share completed transcripts and failed Mac recordings in protected local files excluded from backup. History defaults to 30 days, including after keyboard dismissal. In Settings, choose 1, 7 or 30 days or keep transcripts until deleted. Older transcripts are removed when History loads. Delete one transcript from its detail sheet or clear History in Settings. This does not clear a pending keyboard result, failed recordings, or text already copied or inserted.
+
 Dictation activity
 For Mac dictation, your iPhone keeps up to 60 local events. Your Mac keeps its last 100 events and the last successful dictation time for each approved iPhone. These records include timestamps, request IDs, outcomes and timing. The Mac uses a pairing ID to distinguish phones and shares your phone’s label with that phone. Activity excludes recordings and transcript text. Clear activity separately on each device in Dictation activity. Foil does not use advertising or tracking services.
 
 Recording retention
-One-tap recordings stay in memory and are discarded after the request, including on failure. During a five-minute session, Foil removes completed clips and keeps failed Mac clips for retry or discard. In-app recordings can remain temporarily for retry. Foil removes abandoned temporary clips on the next launch. Older versions could save recordings in the app’s Documents folder. Deleting the app removes its local files. Copies in backups or other apps are managed separately.
+If a finished Mac request fails or keyboard dismissal interrupts its upload, Foil can keep the recording on this iPhone for a manual retry using only the original pairing. This is on by default. Turn off Keep failed recordings in Settings to stop saving new failures. Discard a recording or successfully retry to remove it. After 24 hours retry is disabled and Foil deletes expired clips when History next loads. No recording is sent automatically on reconnect. Foil removes abandoned temporary clips on launch. Older versions could save recordings in the app’s Documents folder. Deleting the app removes its local files. Copies in backups or other apps are managed separately.
 
 Your controls
 Change microphone, camera, local network or keyboard access in iPhone Settings. Turn off the Groq option or clear its key to stop future sharing. For privacy questions during the beta, contact the developer through TestFlight’s feedback option. Please keep audio, private text and keys out of feedback.

@@ -5,6 +5,8 @@ import UIKit
 
 class KeyboardViewController: UIInputViewController {
     let bridge = FoilKeyboardBridge()
+    var history = DictationHistory.shared
+    var pairingStore = FoilKeychainItem.keyboardMac
     let channel = KeyboardMicChannel()
     let status = UILabel()
     let detail = UILabel()
@@ -93,7 +95,7 @@ class KeyboardViewController: UIInputViewController {
         prefersTyping = false
         directMessage = nil
         directMac = nil
-        if hasFullAccess, let saved = FoilKeychainItem.keyboardMac.load() {
+        if hasFullAccess, let saved = pairingStore.load() {
             directMac = try? WiFiPairing(code: saved)
         }
         lastHealth = .distantPast
@@ -106,7 +108,14 @@ class KeyboardViewController: UIInputViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        stopDirect()
+        // Dismissal can cancel an upload after the user finished speaking.
+        // Never save a partial recording or an explicit Discard.
+        if directPhase == .sending, let id = directID, let mac = directMac, stillApproved(mac),
+           (try? history.retain(directAudio, id: id, mac: mac)) == true {
+            stopDirect(outcome: .cancelled)
+        } else {
+            stopDirect()
+        }
         directMac = nil
         meter.display(nil)
         refreshTimer?.invalidate()

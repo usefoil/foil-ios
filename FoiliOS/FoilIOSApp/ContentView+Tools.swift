@@ -31,7 +31,7 @@ extension ContentView {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     DictationPausePicker()
-                    if transcription.useMac, transcription.macRetryURL == nil {
+                    if transcription.useMac, !transcription.retrying {
                         if transcription.mac != nil {
                             MacPairingView(transcription: transcription)
                                 .padding(14)

@@ -99,7 +99,7 @@ extension ContentView {
         guard !Task.isCancelled, shortcut.pending == request, request.isFresh(at: Date()),
               UIApplication.shared.applicationState == .active,
               selectedRouteID == FoilDictationLoopPresenter.macRouteID,
-              transcription.useMac, transcription.mac != nil, transcription.macRetryURL == nil,
+              transcription.useMac, transcription.mac != nil, !transcription.retrying,
               microphone == .allowed, keyboardHealth.fullAccessState == .enabled,
               session.status == nil, !session.starting, !showingTools,
               !audioCapture.isRecording, transcription.status != "Transcribing",
