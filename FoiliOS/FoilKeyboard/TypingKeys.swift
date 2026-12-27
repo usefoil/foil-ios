@@ -1,4 +1,7 @@
 import UIKit
+#if KEYBOARD_TESTS
+@testable import FoilIOS
+#endif
 
 /// Native input works without a session, a network connection or Full Access.
 /// No document context is read and key presses go only to the host.
@@ -116,7 +119,7 @@ final class TypingKeys: UIStackView {
         button.titleLabel?.font = .preferredFont(forTextStyle: .body)
         button.titleLabel?.adjustsFontSizeToFitWidth = true
         button.tintColor = .label
-        button.backgroundColor = .secondarySystemBackground
+        button.backgroundColor = Studio.key
         button.layer.cornerRadius = 6
         button.addAction(UIAction { _ in action() }, for: .touchUpInside)
         return button

@@ -7,7 +7,6 @@ import UIKit
 /// Never populate it from ordinary typing, the pasteboard or the host document.
 @MainActor
 final class ThumbControls {
-    static let accent = UIColor(red: 0, green: 0.52, blue: 0.45, alpha: 1)
     static let handKey = "foil.keyboard.leftHanded"
     static let balancedKey = "foil.keyboard.balanced"
     var preferences = UserDefaults.standard
@@ -96,7 +95,7 @@ extension KeyboardViewController {
         thumb.elapsed.font = .monospacedDigitSystemFont(ofSize: 15, weight: .medium)
         thumb.elapsed.textColor = .secondaryLabel
         thumb.elapsed.accessibilityIdentifier = "foil-keyboard-elapsed"
-        thumb.panel.backgroundColor = .systemGroupedBackground
+        thumb.panel.backgroundColor = Studio.keyboard
         thumb.panel.isHidden = true
         thumb.panel.accessibilityViewIsModal = true
     }
@@ -188,7 +187,7 @@ extension KeyboardViewController {
             var items = thumb.balanced ? [] : [flip]
             if !fallback.isHidden { items.append(fallback) }
             for button in items {
-                button.backgroundColor = .secondarySystemGroupedBackground
+                button.backgroundColor = Studio.surface
                 button.layer.cornerRadius = 12
                 stack.addArrangedSubview(button)
             }
@@ -231,7 +230,7 @@ extension KeyboardViewController {
             row.isLayoutMarginsRelativeArrangement = true
             row.directionalLayoutMargins = .init(top: 3, leading: 12, bottom: 3, trailing: 4)
             row.spacing = 8
-            row.backgroundColor = .secondarySystemGroupedBackground
+            row.backgroundColor = Studio.surface
             row.layer.cornerRadius = 12
             stack.addArrangedSubview(row)
             row.heightAnchor.constraint(greaterThanOrEqualToConstant: 56).isActive = true
@@ -250,7 +249,7 @@ extension KeyboardViewController {
         let shortcuts = thumb.shortcuts
         shortcuts.axis = balanced ? .horizontal : .vertical
         shortcuts.distribution = balanced ? .equalSpacing : .fill
-        shortcuts.backgroundColor = balanced ? .clear : .secondarySystemGroupedBackground
+        shortcuts.backgroundColor = balanced ? .clear : Studio.surface
         meter.split = balanced
         let diameter: CGFloat = balanced ? 86 : 80
         mic.layer.cornerRadius = diameter / 2
@@ -263,7 +262,7 @@ extension KeyboardViewController {
             config.preferredSymbolConfigurationForImage = .init(pointSize: balanced ? 21 : 18)
             config.imagePlacement = balanced ? .top : .leading
             config.imagePadding = balanced ? 15 : 10
-            config.baseForegroundColor = .label
+            config.baseForegroundColor = Studio.accent
             config.titleTextAttributesTransformer = .init { input in
                 var output = input
                 output.font = .systemFont(ofSize: balanced ? 13 : 15, weight: .medium)
@@ -271,7 +270,7 @@ extension KeyboardViewController {
             }
             if balanced {
                 config.contentInsets = .init(top: 10, leading: 0, bottom: 4, trailing: 0)
-                config.background.backgroundColor = .secondarySystemGroupedBackground
+                config.background.backgroundColor = Studio.surface
                 config.background.cornerRadius = 23
                 config.background.backgroundInsets = .init(top: 0, leading: 17, bottom: 28, trailing: 17)
                 thumb.placement.append(button.widthAnchor.constraint(equalToConstant: 80))

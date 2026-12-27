@@ -3,10 +3,16 @@ import SwiftUI
 struct HistoryTabs: View {
     @ObservedObject var provider: TranscriptionController
     let snapshot: FoilKeyboardSnapshot
+    @Binding var page: Page
+    @Binding var microphone: FoilMicrophoneSetupState
+    let changeMode: (Bool) -> Void
     let setup: () -> Void
     let tools: () -> Void
 
-    private enum Page: Hashable { case history, settings, search }
+    enum Page: String {
+        case history, settings, search
+        var title: String { rawValue.capitalized }
+    }
     private enum Sheet: Identifiable {
         case transcript(DictationHistory.Entry, pending: Bool)
         case recovery(DictationHistory.Clip)
@@ -20,11 +26,9 @@ struct HistoryTabs: View {
 
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var appearance
     @Environment(\.scenePhase) private var phase
     @AppStorage("foil.keyboard.preferSessions") private var preferSessions = false
     @AppStorage("foil.dismissedInsertion") private var dismissed = ""
-    @State private var page = Page.history
     @State private var sheet: Sheet?
     @State private var contents = DictationHistory.Contents()
     @State private var preferences = DictationHistory.Preferences()
@@ -37,9 +41,7 @@ struct HistoryTabs: View {
     @State private var storageError = false
     @State private var copied: UUID?
     @State private var recovered: UUID?
-    private var accent: Color {
-        appearance == .dark ? .mint : Color(red: 0, green: 0.44, blue: 0.4)
-    }
+    private let accent = Color(uiColor: Studio.accent)
     private var store: DictationHistory { provider.history }
 
     var body: some View {
@@ -99,15 +101,6 @@ struct HistoryTabs: View {
         }
     }
 
-    private var connected: Bool { provider.verifiedMac != nil && provider.useMac }
-
-    private var connectionLabel: String {
-        guard provider.useMac else { return "Setup" }
-        if provider.mac == nil { return "Set up" }
-        if connected { return "Connected" }
-        return provider.connectionFailed ? "Offline" : "Checking…"
-    }
-
     private var history: some View {
         NavigationStack {
             ScrollViewReader { proxy in
@@ -119,17 +112,7 @@ struct HistoryTabs: View {
                     }
             }
                 .navigationTitle("History")
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button(action: setup) {
-                            HStack {
-                                Circle().fill(connected ? Color.green : .orange).frame(width: 8, height: 8)
-                                Text(connectionLabel)
-                                    .font(.subheadline)
-                            }
-                        }
-                    }
-                }
+                .toolbar { ToolbarItem(placement: .topBarTrailing) { StudioBrand() } }
                 .safeAreaInset(edge: .bottom) {
                     recovery.animation(reduceMotion ? nil : .snappy, value: contents.clips.count)
                 }
@@ -140,16 +123,27 @@ struct HistoryTabs: View {
         NavigationStack {
             transcriptList(contents.entries.filter { query.isEmpty || $0.text.localizedCaseInsensitiveContains(query) })
                 .navigationTitle("Search")
-                .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
-                            prompt: "Search history")
+                .modifier(HistorySearch(query: $query))
         }
     }
 
     private func transcriptList(_ rows: [DictationHistory.Entry]) -> some View {
         let groups = Dictionary(grouping: rows) { Calendar.current.startOfDay(for: $0.date) }
         return List {
+            if page == .history {
+                Section {
+                    StudioConnection(status: StudioStatus(provider), action: setup)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                }
+            }
+            if rows.isEmpty {
+                emptyHistory
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
+            }
             ForEach(groups.keys.sorted(by: >), id: \.self) { day in
-                Section(dayLabel(day)) {
+                Section {
                     ForEach(groups[day] ?? []) { entry in
                         HStack {
                             Button { sheet = .transcript(entry, pending: false) } label: {
@@ -164,30 +158,42 @@ struct HistoryTabs: View {
                             Button { copy(entry) } label: {
                                 Image(systemName: copied == entry.id ? "checkmark" : "doc.on.doc")
                                     .contentTransition(.symbolEffect(.replace))
-                                    .frame(width: 44, height: 44)
+                                    .frame(width: 36, height: 36)
+                                    .background(Color(uiColor: Studio.mist), in: Circle())
+                                    .frame(width: 44, height: 44).contentShape(Rectangle())
                             }.buttonStyle(.borderless).accessibilityLabel(copied == entry.id ? "Copied" : "Copy text")
                         }.padding(.vertical, 5).id(entry.id)
+                            .listRowBackground(Color(uiColor: Studio.surface))
                     }
+                } header: {
+                    Text(dayLabel(day)).font(.headline).foregroundStyle(.primary).textCase(nil)
                 }
             }
         }
-        .listStyle(.plain)
-        .overlay {
-            if rows.isEmpty {
-                if !loaded {
-                    ProgressView("Loading history…")
-                } else if page == .search && !query.isEmpty {
-                    ContentUnavailableView.search(text: query)
-                } else {
-                    ContentUnavailableView {
-                        Label("No dictations yet", systemImage: "waveform")
-                    } description: {
-                        Text("Dictate with Foil Keyboard to save transcripts on this iPhone.")
-                    } actions: {
-                        if provider.mac == nil || !(provider.directEnabled || preferSessions) {
-                            Button("Set up keyboard", action: setup).buttonStyle(.borderedProminent)
-                        }
-                    }
+        .listStyle(.insetGrouped)
+        .listSectionSpacing(18)
+        .scrollContentBackground(.hidden)
+        .background(Color(uiColor: Studio.paper))
+    }
+
+    @ViewBuilder private var emptyHistory: some View {
+        if !loaded {
+            ProgressView("Loading history…")
+        } else if page == .search && !query.isEmpty {
+            ContentUnavailableView.search(text: query)
+        } else {
+            ContentUnavailableView {
+                Label {
+                    Text("No dictations yet")
+                } icon: {
+                    Image(uiImage: Studio.mark).resizable().frame(width: 60, height: 47)
+                        .foregroundStyle(accent)
+                }
+            } description: {
+                Text("Dictate with Foil Keyboard to save transcripts on this iPhone.")
+            } actions: {
+                if provider.mac == nil || !(provider.directEnabled || preferSessions) {
+                    Button("Set up keyboard", action: setup).studioProminent()
                 }
             }
         }
@@ -240,62 +246,53 @@ struct HistoryTabs: View {
     }
 
     private var settings: some View {
-        NavigationStack {
-            Form {
-                Section("Connection") {
-                    Button("Keyboard setup", systemImage: "keyboard", action: setup)
-                    Button("Dictation & privacy", systemImage: "slider.horizontal.3", action: tools)
+        StudioSettings(provider: provider, microphone: $microphone, setup: setup,
+                       tools: tools, changeMode: changeMode) {
+            Section {
+                Picker(selection: Binding(get: { preferences.days }, set: { days in
+                    if days > 0 && (preferences.days == 0 || days < preferences.days) {
+                        shortening = days
+                    } else {
+                        setRetention(days)
+                    }
+                })) {
+                    Text("1 day").tag(1)
+                    Text("7 days").tag(7)
+                    Text("30 days").tag(30)
+                    Text("Forever").tag(0)
+                } label: { Label("Keep transcripts", systemImage: "clock") }
+                .disabled(!loaded)
+                .alert("Delete older transcripts?",
+                    isPresented: Binding(get: { shortening != nil }, set: { if !$0 { shortening = nil } }),
+                    presenting: shortening) { days in
+                    Button("Keep only the last \(days == 1 ? "day" : "\(days) days")", role: .destructive) {
+                        setRetention(days)
+                    }
+                    Button("Cancel", role: .cancel) {}
+                } message: { _ in
+                    Text("Older transcripts will be permanently deleted from this iPhone.")
                 }
-                Section {
-                    Picker("Keep transcripts", selection: Binding(get: { preferences.days }, set: { days in
-                        if days > 0 && (preferences.days == 0 || days < preferences.days) {
-                            shortening = days
-                        } else {
-                            setRetention(days)
-                        }
-                    })) {
-                        Text("1 day").tag(1)
-                        Text("7 days").tag(7)
-                        Text("30 days").tag(30)
-                        Text("Forever").tag(0)
-                    }
-                    .disabled(!loaded)
-                    .alert("Delete older transcripts?",
-                        isPresented: Binding(get: { shortening != nil }, set: { if !$0 { shortening = nil } }),
-                        presenting: shortening) { days in
-                        Button("Keep only the last \(days == 1 ? "day" : "\(days) days")", role: .destructive) {
-                            setRetention(days)
-                        }
+                Toggle("Keep failed recordings", systemImage: "waveform", isOn: Binding(get: { preferences.keepFailures }, set: { enabled in
+                    var updated = preferences
+                    updated.keepFailures = enabled
+                    configure(updated)
+                })).tint(Color(uiColor: Studio.switchOn)).disabled(!loaded)
+                Button("Clear history", systemImage: "trash", role: .destructive) { clearing = true }
+                    .disabled(deleting || (contents.entries.isEmpty && contents.damaged.isEmpty))
+                    .alert("Delete all saved transcripts on this iPhone?", isPresented: $clearing) {
                         Button("Cancel", role: .cancel) {}
-                    } message: { _ in
-                        Text("Older transcripts will be permanently deleted from this iPhone.")
-                    }
-                    Button("Clear history", role: .destructive) { clearing = true }
-                        .disabled(deleting || (contents.entries.isEmpty && contents.damaged.isEmpty))
-                        .alert("Delete all saved transcripts on this iPhone?", isPresented: $clearing) {
-                            Button("Cancel", role: .cancel) {}
-                            Button("Clear history", role: .destructive) {
-                                deleting = true
-                                Task { [contents, store] in
-                                    defer { deleting = false; reload() }
-                                    do { try await Task.detached { try store.clear(contents) }.value }
-                                    catch { storageError = true }
-                                }
+                        Button("Clear history", systemImage: "trash", role: .destructive) {
+                            deleting = true
+                            Task { [contents, store] in
+                                defer { deleting = false; reload() }
+                                do { try await Task.detached { try store.clear(contents) }.value }
+                                catch { storageError = true }
                             }
                         }
-                } header: { Text("History") } footer: {
-                    Text("History stays on this iPhone. Clearing it leaves keyboard results and saved recordings in place.")
-                }
-                Section {
-                    Toggle("Keep failed recordings", isOn: Binding(get: { preferences.keepFailures }, set: { enabled in
-                        var updated = preferences
-                        updated.keepFailures = enabled
-                        configure(updated)
-                    })).disabled(!loaded)
-                } header: { Text("Recovery") } footer: {
-                    Text("If your Mac can’t transcribe a recording, retry it here within 24 hours. Retrying successfully or discarding deletes the audio.")
-                }
-            }.navigationTitle("Settings")
+                    }
+            } header: { Text("History & privacy") } footer: {
+                Text("History stays on this iPhone. Clearing it leaves keyboard results and saved recordings in place. Retry saved recordings within 24 hours. Successful retries and discards delete the audio.")
+            }
         }
     }
 

@@ -51,7 +51,7 @@ struct MacSetupView: View {
                         Text("In Settings, tap **Keyboards**. Turn on **Foil Keyboard** and **Allow Full Access**.")
                         Text("Full Access lets Foil and its keyboard share dictation commands and text.")
                             .font(.callout).foregroundStyle(.secondary)
-                        FoilSettingsLink().buttonStyle(.borderedProminent).controlSize(.large)
+                        FoilSettingsLink().studioProminent().controlSize(.large)
                     }
                     if session.status != nil || session.starting || needsSession {
                         sessionControls
@@ -86,8 +86,7 @@ struct MacSetupView: View {
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("mac-connected")
             } else if stage == .pair {
-                Image(systemName: "qrcode.viewfinder")
-                    .font(.largeTitle).foregroundStyle(.tint).accessibilityHidden(true)
+                StudioPairingArt()
             }
             Text(stage.title).font(.largeTitle.bold())
                 .accessibilityAddTraits(.isHeader)
@@ -98,11 +97,11 @@ struct MacSetupView: View {
         if !provider.connectionFailed {
             ProgressView("Checking Wi-Fi…")
         } else {
-            Text("Keep both devices on the same Wi-Fi. On your Mac, open **Foil → iPhone Dictation** and turn on **Allow iPhone connections**.")
+            Text("Keep both devices on the same Wi-Fi. In Foil on your Mac, open **Settings → iPhone Dictation** under Connections. Start a local model in **Transcription** if needed, then turn on **Allow iPhone connections**.")
             Button("Try again", systemImage: "arrow.clockwise") {
                 Task { try? await provider.verifyMac() }
             }
-            .buttonStyle(.borderedProminent)
+            .studioProminent()
             .disabled(provider.checkingMac)
             .accessibilityIdentifier("setup-check-mac")
             Text("Foil retries automatically. Check **Local Network** in Settings if needed.")
@@ -117,7 +116,7 @@ struct MacSetupView: View {
         } else {
             Text("Let Foil Keyboard use your mic and Mac pairing. Audio goes to your Mac over encrypted Wi-Fi.")
             Button("Enable one-tap dictation", systemImage: "mic.fill", action: enableKeyboard)
-                .buttonStyle(.borderedProminent).controlSize(.large)
+                .studioProminent().controlSize(.large)
                 .disabled(enabling || busy)
                 .accessibilityIdentifier("setup-enable-keyboard")
             Button("Use five-minute sessions instead") { preferSessions = true }
@@ -157,7 +156,7 @@ struct MacSetupView: View {
             Button("Start here instead", systemImage: "mic.fill") {
                 Task { await session.arm(provider: provider) }
             }
-            .buttonStyle(.borderedProminent).controlSize(.large)
+            .studioProminent().controlSize(.large)
             .accessibilityIdentifier("setup-start-session")
             .disabled(session.starting || provider.checkingMac || pending)
             if let note = session.notice { Text(note).font(.callout) }

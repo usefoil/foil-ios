@@ -12,10 +12,10 @@ private struct SessionLink: View {
         Link(destination: URL(string: "foilios://keyboard-session")!) {
             Image(systemName: "mic.fill")
                 .font(.system(size: 32, weight: .medium))
-                .foregroundStyle(.white)
+                .foregroundStyle(Color(uiColor: Studio.gold))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color(uiColor: ThumbControls.accent), in: Circle())
-                .overlay(Circle().strokeBorder(.white.opacity(0.22), lineWidth: 7))
+                .background(Color(uiColor: Studio.teal), in: Circle())
+                .overlay(Circle().strokeBorder(Color(uiColor: Studio.accent).opacity(0.4), lineWidth: 1))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Start session in Foil")
@@ -68,7 +68,7 @@ extension KeyboardViewController {
 
     func configureTyping() {
         typingKeys.translatesAutoresizingMaskIntoConstraints = false
-        typingKeys.backgroundColor = .systemBackground
+        typingKeys.backgroundColor = Studio.keyboard
         typingKeys.isHidden = true
         view.addSubview(typingKeys)
         typingKeys.insert = { [weak self] text in
@@ -115,7 +115,8 @@ extension KeyboardViewController {
                 surface.bottomAnchor.constraint(equalTo: view.bottomAnchor)
             ])
         }
-        view.backgroundColor = .systemGroupedBackground
+        view.backgroundColor = Studio.keyboard
+        view.tintColor = Studio.accent
         let height = view.heightAnchor.constraint(equalToConstant: Self.inputHeight)
         height.priority = .defaultHigh
         height.isActive = true
@@ -123,8 +124,10 @@ extension KeyboardViewController {
         let brand = UILabel()
         brand.text = "Foil"
         brand.font = .systemFont(ofSize: 16, weight: .semibold)
-        let mark = UIImageView(image: UIImage(systemName: "waveform"))
-        mark.tintColor = ThumbControls.accent
+        brand.textColor = Studio.accent
+        let mark = UIImageView(image: Studio.mark)
+        mark.accessibilityIdentifier = "foil-keyboard-mark"
+        mark.tintColor = Studio.accent
         let logo = UIStackView(arrangedSubviews: [mark, brand])
         logo.spacing = 4
         let actions = UIStackView(arrangedSubviews: [insert, clear])
@@ -144,7 +147,7 @@ extension KeyboardViewController {
         }
         for button in [globe, typeButton, space, enter, delete] {
             button.layer.cornerRadius = 10
-            button.backgroundColor = button === space ? .secondarySystemGroupedBackground : .systemGray4
+            button.backgroundColor = button === space ? Studio.surface : Studio.key
             button.tintColor = .label
             button.setTitleColor(.label, for: .normal)
             keys.addArrangedSubview(button)
@@ -158,7 +161,7 @@ extension KeyboardViewController {
         for button in [insert, clear, fallback] {
             button.heightAnchor.constraint(equalToConstant: 44).isActive = true
             button.layer.cornerRadius = 21
-            button.backgroundColor = .secondarySystemGroupedBackground
+            button.backgroundColor = Studio.surface
             button.widthAnchor.constraint(greaterThanOrEqualToConstant: 104).isActive = true
         }
         let shortcuts = thumb.shortcuts
@@ -231,7 +234,7 @@ final class KeyboardLevelMeter: UIView {
         for bar in bars {
             bar.bounds.size = CGSize(width: 5, height: 5)
             bar.layer.cornerRadius = 2.5
-            bar.backgroundColor = ThumbControls.accent
+            bar.backgroundColor = Studio.accent
             addSubview(bar)
         }
     }
