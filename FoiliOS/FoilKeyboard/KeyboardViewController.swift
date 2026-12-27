@@ -341,9 +341,9 @@ class KeyboardViewController: UIInputViewController {
         mic.isEnabled = enabled
         mic.accessibilityLabel = sessionRequest != nil ? "Cancel start" : (recording ? "Stop recording" : title)
         mic.accessibilityHint = hint
-        let tint: UIColor = recording ? .systemRed : (enabled ? ThumbControls.accent : .systemGray)
+        let tint: UIColor = recording ? .systemRed : (enabled ? Studio.teal : .systemGray)
         mic.backgroundColor = tint
-        mic.tintColor = .white
+        mic.tintColor = enabled && !recording && sessionRequest == nil ? Studio.gold : .white
         let symbol = sessionRequest != nil ? "xmark" : recording ? "stop.fill" : (state?.phase == .processing ? "waveform" : "mic.fill")
         mic.setImage(UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 32)), for: .normal)
     }

@@ -48,6 +48,7 @@ struct ContentView: View {
         externalStart && (session.starting || session.status != nil || SessionShortcut.shared.pending?.keyboard != nil)
     }
 
+    @State private var page = HistoryTabs.Page.history
     @State private var setupRequested = false
 
     var body: some View {
@@ -55,7 +56,8 @@ struct ContentView: View {
             if showingHandoff || showingSession || session.status != nil || session.starting || setupRequested {
                 setup
             } else {
-                HistoryTabs(provider: transcription, snapshot: snapshot,
+                HistoryTabs(provider: transcription, snapshot: snapshot, page: $page,
+                            microphone: $microphone, changeMode: changeMode,
                             setup: { setupRequested = true }, tools: { showingTools = true })
             }
         }
@@ -139,13 +141,15 @@ struct ContentView: View {
                     }
                 }
             }
+            .background(Color(uiColor: Studio.paper))
+            .tint(Color(uiColor: Studio.accent))
             .navigationTitle("Foil")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(showingHandoff ? .hidden : .visible, for: .navigationBar)
             .toolbar {
                 if session.status == nil && !session.starting {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button("History", systemImage: "chevron.left") {
+                        Button(page.title, systemImage: "chevron.left") {
                             showingSession = false
                             setupRequested = false
                         }

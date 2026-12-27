@@ -26,6 +26,14 @@ extension ContentView {
         pendingGroqClip = audioCapture.lastRecordingURL
     }
 
+    func changeMode(_ enabled: Bool) {
+        transcription.setDirectEnabled(enabled)
+        if transcription.directEnabled == enabled {
+            preferSessions = !enabled
+            showingSession = false
+        }
+    }
+
     var tools: some View {
         NavigationStack {
             ScrollView {
@@ -36,22 +44,9 @@ extension ContentView {
                             MacPairingView(transcription: transcription)
                                 .padding(14)
                                 .background(.thinMaterial, in: .rect(cornerRadius: 12))
-                            Toggle(isOn: Binding(
-                                get: { transcription.directEnabled },
-                                set: { enabled in
-                                    transcription.setDirectEnabled(enabled)
-                                    if transcription.directEnabled == enabled {
-                                        preferSessions = !enabled
-                                        showingSession = false
-                                    }
-                                }
-                            )) {
-                                Text("Dictate in place")
-                                Text("Share your Mac pairing with Foil Keyboard. Turn off to use five-minute sessions.")
-                                    .font(.footnote).foregroundStyle(.secondary)
-                            }
-                            .accessibilityIdentifier("foil-direct-toggle")
-                            .disabled(!transcription.directEnabled && microphone != .allowed)
+                            DirectDictationToggle(provider: transcription, microphone: microphone, changeMode: changeMode)
+                            Text("Share your Mac pairing with Foil Keyboard. Turn off to use five-minute sessions.")
+                                .font(.footnote).foregroundStyle(.secondary)
                             #if DEBUG
                             Button("Use a five-minute session", systemImage: "timer") {
                                 showingSession = true
@@ -59,9 +54,6 @@ extension ContentView {
                             }
                             .accessibilityIdentifier("foil-session-option")
                             #endif
-                            if let error = transcription.directError {
-                                Text(error).font(.callout).foregroundStyle(.red)
-                            }
                         }
                     }
                     VStack(alignment: .leading, spacing: 10) {

@@ -60,7 +60,7 @@ struct MacPairingView: View {
                     guard retry.isFresh() else { self.retry = nil; return }
                     connect(retry.code, started: retry.started)
                 }
-                .buttonStyle(.borderedProminent)
+                .studioProminent()
                 .disabled(!validName)
                 .accessibilityIdentifier("mac-pairing-retry")
             }
@@ -107,17 +107,20 @@ struct MacPairingView: View {
 
     private var pairingControls: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("Join the same Wi-Fi. On your Mac, open **Foil → iPhone Dictation** and click **Pair iPhone**.")
-            Text("Name shown on Mac").font(.subheadline.weight(.medium))
-            TextField("iPhone", text: $name)
-                .textFieldStyle(.roundedBorder)
-                .accessibilityLabel("Name shown on Mac")
+            StudioPairingSteps()
+            LabeledContent("Name shown on Mac") {
+                TextField("iPhone", text: $name)
+                    .multilineTextAlignment(.trailing)
+                    .accessibilityLabel("Name shown on Mac")
+            }
+            .padding(12)
+            .background(Color(uiColor: Studio.surface), in: .rect(cornerRadius: 14))
             if !validName { Text("Enter a name with 1–40 characters.") }
             Button(action: startScan) {
                 Label("Scan QR code", systemImage: "qrcode.viewfinder").frame(maxWidth: .infinity)
             }
             .controlSize(.large)
-            .buttonStyle(.borderedProminent)
+            .studioProminent()
             .disabled(!validName || transcription.checkingMac)
             .accessibilityIdentifier("mac-scan")
             DisclosureGroup("Pairing options") {

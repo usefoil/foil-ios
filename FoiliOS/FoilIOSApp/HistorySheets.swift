@@ -1,7 +1,6 @@
 import SwiftUI
 
 struct TranscriptSheet: View {
-    @Environment(\.colorScheme) private var appearance
     let entry: DictationHistory.Entry
     let pending: Bool
     let copy: () -> Void
@@ -21,9 +20,8 @@ struct TranscriptSheet: View {
                 VStack {
                     Button { copy(); dismiss() } label: {
                         Label("Copy text", systemImage: "doc.on.doc")
-                            .foregroundStyle(appearance == .dark ? Color.black : .white)
                             .frame(maxWidth: .infinity)
-                    }.buttonStyle(.borderedProminent)
+                    }.studioProminent()
                     if pending {
                         Button("Keep in History") { keep(); dismiss() }
                     } else {
@@ -104,7 +102,7 @@ struct RecoverySheet: View {
                     } else if approved {
                         Button { [clip] in Task { await recover(clip) } } label: {
                             Text(connected ? "Retry transcription" : "Reconnect").frame(maxWidth: .infinity)
-                        }.buttonStyle(.borderedProminent).disabled(provider.checkingMac)
+                        }.studioProminent().disabled(provider.checkingMac)
                     }
                     Button("Discard recording", role: .destructive) { confirming = true }
                         .disabled(working)

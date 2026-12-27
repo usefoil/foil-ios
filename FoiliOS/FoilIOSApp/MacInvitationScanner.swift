@@ -78,7 +78,7 @@ struct MacInvitationScanner: UIViewControllerRepresentable {
                 case .demo:
                     hint = "That’s the Local Bridge demo. On your Mac, open Settings → iPhone Dictation → Pair iPhone."
                 case .unrecognized:
-                    hint = "Use the QR code with a countdown in Foil → iPhone Dictation on your Mac."
+                    hint = "Use the QR code with a countdown in Foil → Settings → iPhone Dictation on your Mac."
                 }
             }
         }
