@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import FoilIOS
 
@@ -19,6 +20,17 @@ final class StudioTests: XCTestCase {
                 }
             }
         }
+    }
+
+    func testCompactStatusDistinguishesCheckingFromOffline() {
+        func label(paired: Bool, failed: Bool, verified: MacConnection? = nil) -> String {
+            StudioStatus(useMac: true, paired: paired, verified: verified, failed: failed).compactTitle
+        }
+        XCTAssertEqual(label(paired: false, failed: false), "Pair your Mac")
+        XCTAssertEqual(label(paired: true, failed: false), "Checking…")
+        XCTAssertEqual(label(paired: true, failed: true), "Offline")
+        let mac = MacConnection(name: "Studio computer", model: "Small English")
+        XCTAssertEqual(label(paired: true, failed: false, verified: mac), "Connected")
     }
 
     func testTabletLayoutTracksWindowAndAccessibilitySize() {
@@ -126,5 +138,40 @@ extension StudioTests {
             keyboard.prefersTyping = false
             keyboard.updateTyping(access: true, canToggle: true)
         }
+    }
+}
+
+extension StudioTests {
+    func testClearingSearchDoesNotReplayRecovery() throws {
+        let recent = DictationHistory.Entry(id: UUID(), date: Date(), text: "Recovered note")
+        let older = DictationHistory.Entry(id: UUID(), date: Date().addingTimeInterval(-60), text: "Train tickets")
+        var selected: UUID?
+        let selection = Binding<UUID?>(get: { selected }, set: { selected = $0 })
+        func history(_ rows: [DictationHistory.Entry], recovered: UUID?, query: String = "") -> some View {
+            TabletHistory(query: .constant(query), rows: rows, selected: selection,
+                          loadedRecovery: recovered, copied: nil,
+                          status: StudioStatus(useMac: true, paired: false, verified: nil, failed: false),
+                          setup: {}, copy: { _ in }, delete: { _ in }) { entries, _, _ in
+                List(entries) { Text($0.text).id($0.id) }
+            }
+        }
+
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let host = UIHostingController(rootView: history([older], recovered: nil))
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true }
+        host.view.layoutIfNeeded()
+
+        host.rootView = history([recent, older], recovered: recent.id)
+        host.view.layoutIfNeeded()
+        XCTAssertEqual(selected, recent.id)
+        selected = older.id
+        host.rootView = history([older], recovered: recent.id, query: "Train")
+        host.view.layoutIfNeeded()
+        host.rootView = history([recent, older], recovered: recent.id)
+        host.view.layoutIfNeeded()
+        XCTAssertEqual(selected, older.id)
     }
 }

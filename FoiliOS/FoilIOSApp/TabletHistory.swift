@@ -16,7 +16,7 @@ struct TabletHistory<Rows: View>: View {
     @Binding var query: String
     let rows: [Entry]
     @Binding var selected: UUID?
-    let recovered: UUID?
+    let loadedRecovery: UUID?
     let copied: UUID?
     let status: StudioStatus
     let setup: () -> Void
@@ -47,8 +47,8 @@ struct TabletHistory<Rows: View>: View {
                                 guard let selected, selected == current?.id else { return }
                                 proxy.scrollTo(selected, anchor: .center)
                             }
-                            .onChange(of: rows.first?.id) { _, id in
-                                guard let id, id == recovered else { return }
+                            .onChange(of: loadedRecovery) { _, id in
+                                guard let id, rows.contains(where: { $0.id == id }) else { return }
                                 selected = id
                                 withAnimation(reduceMotion ? nil : .snappy) { proxy.scrollTo(id, anchor: .top) }
                                 UIAccessibility.post(notification: .announcement, argument: "Dictation recovered")
@@ -83,7 +83,7 @@ struct TabletHistory<Rows: View>: View {
             Spacer()
             if compact {
                 Button(action: setup) {
-                    Label(status.connected ? status.state : status.title, systemImage: "laptopcomputer")
+                    Label(status.compactTitle, systemImage: "laptopcomputer")
                         .font(.subheadline.weight(.semibold)).lineLimit(1)
                         .padding(10).background(Color(uiColor: Studio.mist), in: Capsule())
                 }

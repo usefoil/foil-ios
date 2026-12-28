@@ -15,6 +15,7 @@ struct StudioStatus: Equatable {
     let title: String
     let detail: String
     let connected: Bool
+    let compactTitle: String
 
     init(useMac: Bool, paired: Bool, verified: MacConnection?, failed: Bool) {
         if !useMac {
@@ -28,6 +29,7 @@ struct StudioStatus: Equatable {
         } else {
             (state, title, detail, connected) = ("Checking…", "Paired Mac", "Checking Wi-Fi", false)
         }
+        compactTitle = useMac && paired ? state : title
     }
 
     @MainActor init(_ provider: TranscriptionController) {

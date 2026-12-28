@@ -115,7 +115,9 @@ struct HistoryTabs: View {
     }
 
     private var tablet: some View {
-        TabletHistory(query: $query, rows: matches, selected: $selected, recovered: recovered,
+        // A retry finishes before reload publishes its entry. Search results can change independently.
+        let loadedRecovery = recovered.flatMap { id in contents.entries.contains { $0.id == id } ? id : nil }
+        return TabletHistory(query: $query, rows: matches, selected: $selected, loadedRecovery: loadedRecovery,
                       copied: copied, status: StudioStatus(provider), setup: setup, copy: copy,
                       delete: { id in try store.delete(id); reload() }) { rows, layout, selection in
             transcriptList(rows, layout: layout, selection: selection)

@@ -32,9 +32,15 @@ Use fresh disposable app containers. Unit tests can leave extra synthetic rows. 
 | Accessibility Large and unpaired recovery | In landscape the single column and full-size transcript sheet were reachable. A synthetic unmatched clip offered no retry or reconnect. Canceling discard left the recording available. |
 | iPhone 17 Pro in both appearances | History, Settings and Search stayed separate. Open, delete cancellation, copy, clear cancellation, preference persistence across relaunch, pairing options and Search Done with empty and mixed-case input passed. One rerun could not see the expected last row among extra unit fixtures. The isolated light rerun passed, as did the clean dark suite. |
 
+## PR review follow-up
+
+- The new hosted History regression test failed against the original tablet observer. After a successful recovery, selecting an older entry, filtering out the recovered one and clearing Search reset the selection. The observer now watches the recovered ID in unfiltered storage. The same test verifies both the initial recovery selection and the later manual selection.
+- The compact Mac indicator used to show “Paired Mac” while checking and after failure. A new test verifies that the label distinguishes Pair your Mac, Checking…, Offline and Connected. This uses synthetic connection states.
+- The two regression tests passed in the expanded 147-test Debug suite on the iPad Pro 11-inch and iPhone 17 Pro simulators.
+
 ## Engineering checks
 
-- Run the project suite on each disposable phone and tablet, serially, with the simulator UDID in SIM. All 145 tests passed in each of the four runs, covering Debug and Release on both devices.
+- Run the project suite on each disposable phone and tablet, serially, with the simulator UDID in SIM. Before the review fixes, all 145 tests passed in each of the four runs, covering Debug and Release on both devices.
 - The hosted controller exercises eight widths from 320 to 1376 pt, three mic positions and two appearances. It checks hit targets, mic geometry, bounded iPad key rows and actual rendered colors. The typing check hit-tests letters and controls at 375, 834 and 1210 pt in both appearances.
 - The signed generic iOS Release build and its embedded keyboard both report 0.2.0 (54) and device families 1 and 2. The app declares portrait for iPhone, four orientations for iPad and no full-screen requirement. The signed keyboard checker passed and the bundled privacy text matched the source.
 - Recorder checks passed 22/22 and the dictation matrix passed 20/20. The source line and whitespace checks passed.
