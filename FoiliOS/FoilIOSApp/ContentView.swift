@@ -136,6 +136,8 @@ struct ContentView: View {
                             busy: audioCapture.isRecording || (session.status == nil && transcription.status == "Transcribing"),
                             preferSessions: $preferSessions
                         )
+                        .frame(maxWidth: Studio.isPad ? 700 : .infinity)
+                        .frame(maxWidth: .infinity)
                     } else {
                         sessionView(height: geometry.size.height)
                     }
@@ -250,6 +252,7 @@ struct ContentView: View {
 
     var setupReadiness: FoilSetupReadinessPresentation {
         FoilDictationLoopPresenter.setupReadinessPresentation(
+            deviceName: Studio.deviceName,
             hasProviderKey: transcription.hasConfiguredAPIKey,
             microphoneState: microphone,
             keyboardHealth: keyboardHealth,
@@ -263,6 +266,7 @@ struct ContentView: View {
 
     var onboardingReadiness: FoilOnboardingReadinessPresentation {
         FoilDictationLoopPresenter.onboardingReadinessPresentation(
+            deviceName: Studio.deviceName,
             selectedRouteID: selectedRouteID,
             hasConfiguredAPIKey: transcription.hasConfiguredAPIKey,
             microphoneAllowed: microphone == .allowed,

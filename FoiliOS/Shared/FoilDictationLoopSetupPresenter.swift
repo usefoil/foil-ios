@@ -2,6 +2,7 @@ import Foundation
 
 extension FoilDictationLoopPresenter {
     static func setupReadinessPresentation(
+        deviceName: String = "iPhone",
         hasProviderKey: Bool,
         microphoneState: FoilMicrophoneSetupState,
         keyboardHealth: FoilKeyboardHealthReport,
@@ -11,7 +12,7 @@ extension FoilDictationLoopPresenter {
         if !hasProviderKey {
             return FoilSetupReadinessPresentation(
                 title: "Setup not started",
-                detail: "Save your Groq provider key on this iPhone before recording. A saved key is verified only after a successful transcription.",
+                detail: "Save your Groq provider key on this \(deviceName) before recording. A saved key is verified only after a successful transcription.",
                 nextAction: "Paste the key below, then tap Save key.",
                 systemImage: "key",
                 tone: .attention
@@ -30,7 +31,7 @@ extension FoilDictationLoopPresenter {
         case .needsPrompt:
             return FoilSetupReadinessPresentation(
                 title: "Ready for microphone prompt",
-                detail: "Provider key is saved on this iPhone. Foil will verify it when transcription succeeds.",
+                detail: "Provider key is saved on this \(deviceName). Foil will verify it when transcription succeeds.",
                 nextAction: "Tap Record in Foil and allow microphone access.",
                 systemImage: "mic.badge.plus",
                 tone: .ready
@@ -117,7 +118,7 @@ extension FoilDictationLoopPresenter {
         )
     }
 
-    static func routeChoicePresentation() -> [FoilSetupRoutePresentation] {
+    static func routeChoicePresentation(deviceName: String = "iPhone") -> [FoilSetupRoutePresentation] {
         [
             FoilSetupRoutePresentation(
                 routeID: macRouteID,
@@ -130,9 +131,9 @@ extension FoilDictationLoopPresenter {
             ),
             FoilSetupRoutePresentation(
                 routeID: iPhoneAPIKeyRouteID,
-                title: "Use an API key on this iPhone",
+                title: "Use an API key on this \(deviceName)",
                 badge: "Current beta path",
-                detail: "This path is fully usable for this beta: save a provider key here, record on this iPhone, then insert the transcript from Foil Keyboard.",
+                detail: "This path is fully usable for this beta: save a provider key here, record on this \(deviceName), then insert the transcript from Foil Keyboard.",
                 systemImage: "iphone.gen3",
                 isRecommended: false,
                 isUsableNow: true
@@ -149,11 +150,11 @@ extension FoilDictationLoopPresenter {
         ]
     }
 
-    static func iPhoneAPIKeySetupPresentation() -> [FoilSetupChecklistItem] {
+    static func iPhoneAPIKeySetupPresentation(deviceName: String = "iPhone") -> [FoilSetupChecklistItem] {
         [
             FoilSetupChecklistItem(
                 title: "Save an API key",
-                detail: "Add a provider key on this iPhone so Foil can create transcripts without a paired Mac.",
+                detail: "Add a provider key on this \(deviceName) so Foil can create transcripts without a paired Mac.",
                 systemImage: "key"
             ),
             FoilSetupChecklistItem(
@@ -213,7 +214,7 @@ extension FoilDictationLoopPresenter {
         iPhoneAPIKeySetupPresentation()
     }
 
-    static func betaGuidancePresentation() -> [FoilBetaGuidanceItem] {
+    static func betaGuidancePresentation(deviceName: String = "iPhone") -> [FoilBetaGuidanceItem] {
         [
             FoilBetaGuidanceItem(
                 title: "Tested targets",
@@ -232,13 +233,14 @@ extension FoilDictationLoopPresenter {
             ),
             FoilBetaGuidanceItem(
                 title: "Narrow beta",
-                detail: "This tests the record, return, and insert loop; it is not broad iPhone app support.",
+                detail: "This tests the record, return, and insert loop; it is not broad \(deviceName) app support.",
                 systemImage: "scope"
             )
         ]
     }
 
     static func onboardingReadinessPresentation(
+        deviceName: String = "iPhone",
         selectedRouteID: String,
         hasConfiguredAPIKey: Bool,
         microphoneAllowed: Bool,
@@ -264,13 +266,13 @@ extension FoilDictationLoopPresenter {
                 detail: "Advanced tools can test and recover the bridge, but they are not a complete first-run route.",
                 systemImage: "wrench.and.screwdriver",
                 isComplete: false,
-                blockers: ["Choose Use my Mac or Use an API key on this iPhone for setup."]
+                blockers: ["Choose Use my Mac or Use an API key on this \(deviceName) for setup."]
             )
         }
 
         var blockers: [String] = []
         if !hasConfiguredAPIKey {
-            blockers.append("Save an API key on this iPhone.")
+            blockers.append("Save an API key on this \(deviceName).")
         }
         if !microphoneAllowed {
             blockers.append("Allow microphone access before recording.")

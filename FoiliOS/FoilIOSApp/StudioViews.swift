@@ -89,7 +89,7 @@ private struct StudioWave: View {
 struct StudioPairingArt: View {
     var body: some View {
         HStack(spacing: 16) {
-            Image(systemName: "iphone")
+            Image(systemName: Studio.isPad ? "ipad" : "iphone")
                 .font(.system(size: 70))
                 .overlay { Image(systemName: "qrcode").font(.system(size: 18)) }
             Image(systemName: "wifi").font(.system(size: 26, weight: .medium))
@@ -108,7 +108,7 @@ struct StudioPairingArt: View {
 struct StudioPairingSteps: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            step(1, "Connect your iPhone and Mac to the **same Wi-Fi network**.")
+            step(1, "Connect your \(Studio.deviceName) and Mac to the **same Wi-Fi network**.")
             step(2, "On your Mac, click Foil in the menu bar. Open **Settings** and choose **iPhone Dictation** under Connections.")
             step(3, "Click **Pair iPhone** or **Pair another iPhone**, then scan the QR code here.")
             Text("No pairing button? Start a local model in **Transcription** and enable **Allow iPhone connections** if shown.")

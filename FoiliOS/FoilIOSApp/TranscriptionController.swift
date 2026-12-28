@@ -68,7 +68,7 @@ final class TranscriptionController: ObservableObject {
             directEnabled = enabled
             directError = nil
         } catch {
-            directError = "Couldn’t update keyboard access. Unlock your iPhone and try again."
+            directError = "Couldn’t update keyboard access. Unlock your \(Studio.deviceName) and try again."
         }
     }
 
@@ -78,7 +78,7 @@ final class TranscriptionController: ObservableObject {
 
     var credentialSummary: String {
         hasConfiguredAPIKey
-            ? "Groq key saved on this iPhone. Provider verifies on the next transcription."
+            ? "Groq key saved on this \(Studio.deviceName). Provider verifies on the next transcription."
             : "Groq key needed"
     }
 

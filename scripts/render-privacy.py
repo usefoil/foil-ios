@@ -11,7 +11,7 @@ page = """<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Privacy policy · Foil Dictation for iPhone</title>
+<title>Privacy policy · Foil Dictation for iPhone and iPad</title>
 <style>
 :root {color-scheme:light dark;font:112.5%/1.6 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
 body {margin:0 auto;max-width:39rem;padding:clamp(1.2rem,5vw,4rem) 1.2rem 4rem}

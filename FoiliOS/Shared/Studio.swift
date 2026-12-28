@@ -3,6 +3,9 @@ import UIKit
 /// Shared by the containing app and keyboard. Keep the mark template transparent
 /// so the slots reveal the surface underneath in both appearances.
 enum Studio {
+    @MainActor static var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+    @MainActor static var deviceName: String { isPad ? "iPad" : "iPhone" }
+
     static let teal = color(0x0B4144)
     static let gold = color(0xFFC34E)
     static let switchOn = adaptive(0x118375, 0x26826E)

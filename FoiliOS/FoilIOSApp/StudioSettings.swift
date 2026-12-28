@@ -18,6 +18,8 @@ struct StudioSettings<History: View>: View {
                                 ScrollView {
                                     MacPairingView(transcription: provider)
                                         .padding()
+                                        .frame(maxWidth: Studio.isPad ? 700 : .infinity)
+                                        .frame(maxWidth: .infinity)
                                         .disabled(provider.retrying)
                                 }
                                 .navigationTitle("My Mac")
@@ -72,8 +74,11 @@ struct StudioSettings<History: View>: View {
                 .listRowBackground(Color(uiColor: Studio.surface))
             }
             .scrollContentBackground(.hidden)
+            .frame(maxWidth: Studio.isPad ? 700 : .infinity)
+            .frame(maxWidth: .infinity)
             .background(Color(uiColor: Studio.paper))
             .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(Studio.isPad ? .inline : .automatic)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { StudioBrand() } }
         }
     }
