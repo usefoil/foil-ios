@@ -85,11 +85,10 @@ extension KeyboardViewController {
             self?.prefersTyping = true
             self?.refresh()
         }, for: .touchUpInside)
-        NSLayoutConstraint.activate([
+        NSLayoutConstraint.activate(rowWidth(typingKeys, inset: 5) + [
             typingKeys.topAnchor.constraint(equalTo: view.topAnchor, constant: 4),
             typingKeys.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -6),
-            typingKeys.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 5),
-            typingKeys.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -5)
+            typingKeys.centerXAnchor.constraint(equalTo: view.centerXAnchor)
         ])
     }
 
@@ -100,6 +99,13 @@ extension KeyboardViewController {
         dictationView.isHidden = typing
         typingKeys.isHidden = !typing
         if typing { typingKeys.update(access: access, canDictate: canToggle) }
+    }
+
+    private func rowWidth(_ row: UIView, inset: CGFloat) -> [NSLayoutConstraint] {
+        let fill = row.widthAnchor.constraint(equalTo: view.widthAnchor, constant: -2 * inset)
+        guard Studio.isPad else { return [fill] }
+        fill.priority = .init(999)
+        return [fill, row.widthAnchor.constraint(lessThanOrEqualToConstant: 900)]
     }
 
     func layoutKeyboard() {
@@ -169,7 +175,7 @@ extension KeyboardViewController {
             item.translatesAutoresizingMaskIntoConstraints = false
             dictationView.addSubview(item)
         }
-        NSLayoutConstraint.activate([
+        NSLayoutConstraint.activate(rowWidth(keys, inset: 9) + [
             logo.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
             logo.centerYAnchor.constraint(equalTo: status.centerYAnchor),
             status.centerXAnchor.constraint(equalTo: view.centerXAnchor),
@@ -186,12 +192,9 @@ extension KeyboardViewController {
             meter.centerXAnchor.constraint(equalTo: shortcuts.centerXAnchor),
             meter.heightAnchor.constraint(equalToConstant: 48),
             detail.topAnchor.constraint(equalTo: mic.centerYAnchor, constant: 47),
-            detail.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 10),
-            detail.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -10),
             detail.bottomAnchor.constraint(equalTo: keys.topAnchor, constant: -3),
             keys.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -8),
-            keys.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 9),
-            keys.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -9),
+            keys.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             keys.heightAnchor.constraint(equalToConstant: 44),
             actions.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             actions.centerYAnchor.constraint(equalTo: keys.centerYAnchor)

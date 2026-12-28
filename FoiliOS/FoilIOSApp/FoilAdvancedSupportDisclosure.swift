@@ -27,7 +27,7 @@ struct FoilAdvancedSupportDisclosure: View {
                 Text("Safe test targets")
                     .font(.callout.weight(.semibold))
 
-                ForEach(FoilDictationLoopPresenter.betaGuidancePresentation()) { item in
+                ForEach(FoilDictationLoopPresenter.betaGuidancePresentation(deviceName: Studio.deviceName)) { item in
                     FoilSetupRow(title: item.title, detail: item.detail, systemImage: item.systemImage)
                 }
 

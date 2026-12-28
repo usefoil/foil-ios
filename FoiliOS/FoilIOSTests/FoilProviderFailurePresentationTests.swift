@@ -1,4 +1,4 @@
-import Foundation
+import UIKit
 import XCTest
 @testable import FoilIOS
 
@@ -13,7 +13,8 @@ final class FoilProviderFailurePresentationTests: XCTestCase {
         )
 
         XCTAssertTrue(controller.hasConfiguredAPIKey)
-        XCTAssertEqual(controller.credentialSummary, "Groq key saved on this iPhone. Provider verifies on the next transcription.")
+        let device = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
+        XCTAssertEqual(controller.credentialSummary, "Groq key saved on this \(device). Provider verifies on the next transcription.")
     }
 
     func testControllerMissingKeyStateIsActionable() async throws {

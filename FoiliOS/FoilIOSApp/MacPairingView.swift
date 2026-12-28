@@ -4,7 +4,7 @@ import VisionKit
 
 struct MacPairingView: View {
     @ObservedObject var transcription: TranscriptionController
-    @State private var name = "iPhone"
+    @State private var name = Studio.deviceName
     @State private var code = ""
     @State private var message = ""
     @State private var scanning = false
@@ -36,7 +36,7 @@ struct MacPairingView: View {
                     }
                     if let mac = transcription.verifiedMac, mac.activityVersion == 1,
                        let name = mac.phoneName, let tag = mac.phoneTag {
-                        Label("\(name) · \(tag)", systemImage: "iphone")
+                        Label("\(name) · \(tag)", systemImage: Studio.isPad ? "ipad" : "iphone")
                             .accessibilityIdentifier("mac-phone-label")
                         Button("Identify on Mac", systemImage: "iphone.radiowaves.left.and.right") {
                             connect(nil, identify: true)
@@ -109,7 +109,7 @@ struct MacPairingView: View {
         VStack(alignment: .leading, spacing: 18) {
             StudioPairingSteps()
             LabeledContent("Name shown on Mac") {
-                TextField("iPhone", text: $name)
+                TextField(Studio.deviceName, text: $name)
                     .multilineTextAlignment(.trailing)
                     .accessibilityLabel("Name shown on Mac")
             }
@@ -189,7 +189,7 @@ struct MacPairingView: View {
     private func forget() {
         do {
             try transcription.forgetMac()
-            message = "Mac forgotten. Revoke this iPhone on your Mac to remove its approval."
+            message = "Mac forgotten. Revoke this \(Studio.deviceName) on your Mac to remove its approval."
         } catch { message = "Couldn’t remove the saved Mac." }
     }
 }

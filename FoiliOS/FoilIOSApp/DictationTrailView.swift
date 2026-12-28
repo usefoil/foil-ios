@@ -21,7 +21,7 @@ struct DictationTrailView: View {
                     }
                 }
             } footer: {
-                Text("Match request numbers in iPhone Dictation on your Mac. This phone keeps up to 60 events without audio or text.")
+                Text("Match request numbers in iPhone Dictation on your Mac. This device keeps up to 60 events without audio or text.")
             }
             if !entries.isEmpty {
                 Button("Clear activity", role: .destructive) {

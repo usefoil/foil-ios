@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import FoilIOS
 
@@ -19,6 +20,24 @@ final class StudioTests: XCTestCase {
                 }
             }
         }
+    }
+
+    func testCompactStatusDistinguishesCheckingFromOffline() {
+        func label(paired: Bool, failed: Bool, verified: MacConnection? = nil) -> String {
+            StudioStatus(useMac: true, paired: paired, verified: verified, failed: failed).compactTitle
+        }
+        XCTAssertEqual(label(paired: false, failed: false), "Pair your Mac")
+        XCTAssertEqual(label(paired: true, failed: false), "Checking…")
+        XCTAssertEqual(label(paired: true, failed: true), "Offline")
+        let mac = MacConnection(name: "Studio computer", model: "Small English")
+        XCTAssertEqual(label(paired: true, failed: false, verified: mac), "Connected")
+    }
+
+    func testTabletLayoutTracksWindowAndAccessibilitySize() {
+        XCTAssertEqual(HistoryLayout.tablet(width: 375, accessibility: false), .compact)
+        XCTAssertEqual(HistoryLayout.tablet(width: 834, accessibility: false), .column)
+        XCTAssertEqual(HistoryLayout.tablet(width: 900, accessibility: false), .split)
+        XCTAssertEqual(HistoryLayout.tablet(width: 1210, accessibility: true), .column)
     }
 
     func testStudioMarkAndColors() {
@@ -54,7 +73,7 @@ extension StudioTests {
             XCTAssertEqual(keyboard.view.traitCollection.userInterfaceStyle, style)
             for (layout, balanced, left) in [("Balanced", true, false), ("Left", false, true), ("Right", false, false)] {
                 keyboard.applyLayout(balanced: balanced, left: left)
-                for width: CGFloat in [320, 375, 414, 430] {
+                for width: CGFloat in [320, 375, 414, 430, 524, 834, 1210, 1376] {
                     let view = try XCTUnwrap(keyboard.view)
                     view.frame = CGRect(x: 0, y: 0, width: width, height: 240)
                     view.layoutIfNeeded()
@@ -69,7 +88,15 @@ extension StudioTests {
                         XCTAssertTrue(view.bounds.contains(frame))
                         XCTAssertTrue(view.hitTest(.init(x: frame.midX, y: frame.midY), with: nil) === control)
                     }
-                    if width == 414 {
+                    if Studio.isPad {
+                        let span = keyboard.thumb.shortcuts.bounds.width
+                        XCTAssertLessThanOrEqual(span, 420)
+                        XCTAssertEqual(keyboard.thumb.keys.bounds.width, min(width - 18, 900), accuracy: 1)
+                        if !balanced {
+                            XCTAssertLessThan(abs(keyboard.detail.frame.midX - mic.frame.midX), 160)
+                        }
+                    }
+                    if width == 414 || (Studio.isPad && width == 1210) {
                         view.layer.displayIfNeeded()
                         let image = UIGraphicsImageRenderer(bounds: view.bounds).image { view.layer.render(in: $0.cgContext) }
                         let pixel = try XCTUnwrap(image.cgImage?.cropping(to: CGRect(x: 2, y: 2, width: 1, height: 1)))
@@ -77,12 +104,74 @@ extension StudioTests {
                         let brightness = try XCTUnwrap(CFDataGetBytePtr(sample))[1]
                         XCTAssertEqual(brightness < 128, style == .dark, "Rendered keyboard must match the window")
                         let attachment = XCTAttachment(image: image)
-                        attachment.name = layout + (style == .light ? "Light" : "Dark")
+                        attachment.name = String(Int(width)) + layout + (style == .light ? "Light" : "Dark")
                         attachment.lifetime = .keepAlways
                         add(attachment)
                     }
                 }
             }
+            keyboard.updateTyping(access: true, canToggle: false)
+            keyboard.prefersTyping = true
+            keyboard.updateTyping(access: true, canToggle: true)
+            for width: CGFloat in [375, 834, 1210] {
+                let view = try XCTUnwrap(keyboard.view)
+                view.frame = .init(x: 0, y: 0, width: width, height: 240)
+                view.layoutIfNeeded()
+                let keys = keyboard.typingKeys
+                XCTAssertFalse(keys.isHidden)
+                XCTAssertEqual(keys.frame.midX, width / 2, accuracy: 1)
+                XCTAssertEqual(keys.bounds.width, Studio.isPad ? min(width - 10, 900) : width - 10, accuracy: 1)
+                let buttons = keys.subviews.flatMap(\.subviews).flatMap(\.subviews).compactMap { $0 as? UIButton }
+                XCTAssertGreaterThanOrEqual(buttons.count, 26)
+                for key in buttons where !key.isHidden {
+                    let center = key.convert(CGPoint(x: key.bounds.midX, y: key.bounds.midY), to: view)
+                    XCTAssertTrue(view.hitTest(center, with: nil) === key)
+                }
+                if Studio.isPad && width == 1210 {
+                    let image = UIGraphicsImageRenderer(bounds: view.bounds).image { view.layer.render(in: $0.cgContext) }
+                    let attachment = XCTAttachment(image: image)
+                    attachment.name = style == .light ? "1210TypingLight" : "1210TypingDark"
+                    attachment.lifetime = .keepAlways
+                    add(attachment)
+                }
+            }
+            keyboard.prefersTyping = false
+            keyboard.updateTyping(access: true, canToggle: true)
         }
+    }
+}
+
+extension StudioTests {
+    func testClearingSearchDoesNotReplayRecovery() throws {
+        let recent = DictationHistory.Entry(id: UUID(), date: Date(), text: "Recovered note")
+        let older = DictationHistory.Entry(id: UUID(), date: Date().addingTimeInterval(-60), text: "Train tickets")
+        var selected: UUID?
+        let selection = Binding<UUID?>(get: { selected }, set: { selected = $0 })
+        func history(_ rows: [DictationHistory.Entry], recovered: UUID?, query: String = "") -> some View {
+            TabletHistory(query: .constant(query), rows: rows, selected: selection,
+                          loadedRecovery: recovered, copied: nil,
+                          status: StudioStatus(useMac: true, paired: false, verified: nil, failed: false),
+                          setup: {}, copy: { _ in }, delete: { _ in }) { entries, _, _ in
+                List(entries) { Text($0.text).id($0.id) }
+            }
+        }
+
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let host = UIHostingController(rootView: history([older], recovered: nil))
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true }
+        host.view.layoutIfNeeded()
+
+        host.rootView = history([recent, older], recovered: recent.id)
+        host.view.layoutIfNeeded()
+        XCTAssertEqual(selected, recent.id)
+        selected = older.id
+        host.rootView = history([older], recovered: recent.id, query: "Train")
+        host.view.layoutIfNeeded()
+        host.rootView = history([recent, older], recovered: recent.id)
+        host.view.layoutIfNeeded()
+        XCTAssertEqual(selected, older.id)
     }
 }

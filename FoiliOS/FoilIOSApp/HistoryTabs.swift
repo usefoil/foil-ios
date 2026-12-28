@@ -41,6 +41,11 @@ struct HistoryTabs: View {
     @State private var storageError = false
     @State private var copied: UUID?
     @State private var recovered: UUID?
+    @State private var selected: UUID?
+    private var searching: Bool { page == .search || (Studio.isPad && page == .history) }
+    private var matches: [DictationHistory.Entry] {
+        contents.entries.filter { query.isEmpty || $0.text.localizedCaseInsensitiveContains(query) }
+    }
     private let accent = Color(uiColor: Studio.accent)
     private var store: DictationHistory { provider.history }
 
@@ -69,12 +74,12 @@ struct HistoryTabs: View {
             .task(id: phase) {
                 guard phase == .active else { return }
                 while !Task.isCancelled {
-                    if page == .search { HistorySearchContext.shared.setActive(true) }
+                    if searching { HistorySearchContext.shared.setActive(true) }
                     reload()
                     try? await Task.sleep(for: .seconds(60))
                 }
             }
-            .onChange(of: page == .search && phase == .active, initial: true) { _, active in
+            .onChange(of: searching && phase == .active, initial: true) { _, active in
                 HistorySearchContext.shared.setActive(active)
             }
             .onDisappear {
@@ -95,9 +100,28 @@ struct HistoryTabs: View {
 
     private var tabs: some View {
         TabView(selection: $page) {
-            history.tabItem { Label("History", systemImage: "clock") }.tag(Page.history)
+            Group {
+                if Studio.isPad {
+                    tablet
+                } else {
+                    history
+                }
+            }.tabItem { Label("History", systemImage: "clock") }.tag(Page.history)
             settings.tabItem { Label("Settings", systemImage: "gearshape") }.tag(Page.settings)
-            search.tabItem { Label("Search", systemImage: "magnifyingglass") }.tag(Page.search)
+            if !Studio.isPad {
+                search.tabItem { Label("Search", systemImage: "magnifyingglass") }.tag(Page.search)
+            }
+        }
+    }
+
+    private var tablet: some View {
+        // A retry finishes before reload publishes its entry. Search results can change independently.
+        let loadedRecovery = recovered.flatMap { id in contents.entries.contains { $0.id == id } ? id : nil }
+        return TabletHistory(query: $query, rows: matches, selected: $selected, loadedRecovery: loadedRecovery,
+                      copied: copied, status: StudioStatus(provider), setup: setup, copy: copy,
+                      delete: { id in try store.delete(id); reload() }) { rows, layout, selection in
+            transcriptList(rows, layout: layout, selection: selection)
+                .safeAreaInset(edge: .bottom) { recovery }
         }
     }
 
@@ -121,16 +145,17 @@ struct HistoryTabs: View {
 
     private var search: some View {
         NavigationStack {
-            transcriptList(contents.entries.filter { query.isEmpty || $0.text.localizedCaseInsensitiveContains(query) })
+            transcriptList(matches)
                 .navigationTitle("Search")
                 .modifier(HistorySearch(query: $query))
         }
     }
 
-    private func transcriptList(_ rows: [DictationHistory.Entry]) -> some View {
+    private func transcriptList(_ rows: [DictationHistory.Entry], layout: HistoryLayout = .phone,
+                                selection: UUID? = nil) -> some View {
         let groups = Dictionary(grouping: rows) { Calendar.current.startOfDay(for: $0.date) }
         return List {
-            if page == .history {
+            if page == .history && layout.showsCard {
                 Section {
                     StudioConnection(status: StudioStatus(provider), action: setup)
                         .listRowInsets(EdgeInsets())
@@ -145,25 +170,11 @@ struct HistoryTabs: View {
             ForEach(groups.keys.sorted(by: >), id: \.self) { day in
                 Section {
                     ForEach(groups[day] ?? []) { entry in
-                        HStack {
-                            Button { sheet = .transcript(entry, pending: false) } label: {
-                                VStack(alignment: .leading, spacing: 5) {
-                                    if recovered == entry.id {
-                                        Label("Recovered", systemImage: "checkmark.circle").font(.caption).foregroundStyle(.tint)
-                                    }
-                                    Text(entry.text).lineLimit(3).foregroundStyle(.primary).privacySensitive()
-                                    Text(entry.date, style: .time).font(.caption).foregroundStyle(.secondary)
-                                }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                            }.buttonStyle(.plain)
-                            Button { copy(entry) } label: {
-                                Image(systemName: copied == entry.id ? "checkmark" : "doc.on.doc")
-                                    .contentTransition(.symbolEffect(.replace))
-                                    .frame(width: 36, height: 36)
-                                    .background(Color(uiColor: Studio.mist), in: Circle())
-                                    .frame(width: 44, height: 44).contentShape(Rectangle())
-                            }.buttonStyle(.borderless).accessibilityLabel(copied == entry.id ? "Copied" : "Copy text")
-                        }.padding(.vertical, 5).id(entry.id)
-                            .listRowBackground(Color(uiColor: Studio.surface))
+                        HistoryRow(entry: entry, recovered: recovered == entry.id, copied: copied == entry.id,
+                                   selected: selection == entry.id, split: layout == .split, copy: { copy(entry) }) {
+                            if Studio.isPad { selected = entry.id }
+                            if layout != .split { sheet = .transcript(entry, pending: false) }
+                        }.id(entry.id)
                     }
                 } header: {
                     Text(dayLabel(day)).font(.headline).foregroundStyle(.primary).textCase(nil)
@@ -179,7 +190,7 @@ struct HistoryTabs: View {
     @ViewBuilder private var emptyHistory: some View {
         if !loaded {
             ProgressView("Loading history…")
-        } else if page == .search && !query.isEmpty {
+        } else if searching && !query.isEmpty {
             ContentUnavailableView.search(text: query)
         } else {
             ContentUnavailableView {
@@ -190,7 +201,7 @@ struct HistoryTabs: View {
                         .foregroundStyle(accent)
                 }
             } description: {
-                Text("Dictate with Foil Keyboard to save transcripts on this iPhone.")
+                Text("Dictate with Foil Keyboard to save transcripts on this \(Studio.deviceName).")
             } actions: {
                 if provider.mac == nil || !(provider.directEnabled || preferSessions) {
                     Button("Set up keyboard", action: setup).studioProminent()
@@ -270,7 +281,7 @@ struct HistoryTabs: View {
                     }
                     Button("Cancel", role: .cancel) {}
                 } message: { _ in
-                    Text("Older transcripts will be permanently deleted from this iPhone.")
+                    Text("Older transcripts will be permanently deleted from this \(Studio.deviceName).")
                 }
                 Toggle("Keep failed recordings", systemImage: "waveform", isOn: Binding(get: { preferences.keepFailures }, set: { enabled in
                     var updated = preferences
@@ -279,7 +290,7 @@ struct HistoryTabs: View {
                 })).tint(Color(uiColor: Studio.switchOn)).disabled(!loaded)
                 Button("Clear history", systemImage: "trash", role: .destructive) { clearing = true }
                     .disabled(deleting || (contents.entries.isEmpty && contents.damaged.isEmpty))
-                    .alert("Delete all saved transcripts on this iPhone?", isPresented: $clearing) {
+                    .alert("Delete all saved transcripts on this \(Studio.deviceName)?", isPresented: $clearing) {
                         Button("Cancel", role: .cancel) {}
                         Button("Clear history", systemImage: "trash", role: .destructive) {
                             deleting = true
@@ -291,7 +302,7 @@ struct HistoryTabs: View {
                         }
                     }
             } header: { Text("History & privacy") } footer: {
-                Text("History stays on this iPhone. Clearing it leaves keyboard results and saved recordings in place. Retry saved recordings within 24 hours. Successful retries and discards delete the audio.")
+                Text("History stays on this \(Studio.deviceName). Clearing it leaves keyboard results and saved recordings in place. Retry saved recordings within 24 hours. Successful retries and discards delete the audio.")
             }
         }
     }

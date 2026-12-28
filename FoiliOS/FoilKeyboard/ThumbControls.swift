@@ -279,11 +279,29 @@ extension KeyboardViewController {
             button.contentHorizontalAlignment = balanced ? .center : .leading
             thumb.placement.append(button.heightAnchor.constraint(equalToConstant: balanced ? 74 : 46))
         }
+        // Let the host resize continuously without changing the user's hand preference.
+        let detailWidth = detail.widthAnchor.constraint(equalTo: view.widthAnchor, constant: -20)
+        thumb.placement.append(detailWidth)
+        if !balanced && Studio.isPad {
+            detailWidth.priority = .init(999)
+            thumb.placement += [
+                detail.widthAnchor.constraint(lessThanOrEqualToConstant: 420),
+                left ? detail.leftAnchor.constraint(equalTo: view.leftAnchor, constant: 10)
+                     : detail.rightAnchor.constraint(equalTo: view.rightAnchor, constant: -10)
+            ]
+        } else {
+            thumb.placement.append(detail.centerXAnchor.constraint(equalTo: view.centerXAnchor))
+        }
         if balanced {
+            let span = shortcuts.widthAnchor.constraint(equalTo: view.widthAnchor, multiplier: 0.6, constant: 80)
+            if Studio.isPad {
+                span.priority = .init(999)
+                thumb.placement.append(shortcuts.widthAnchor.constraint(lessThanOrEqualToConstant: 420))
+            }
             thumb.placement += [
                 mic.centerXAnchor.constraint(equalTo: view.centerXAnchor),
                 shortcuts.centerXAnchor.constraint(equalTo: mic.centerXAnchor),
-                shortcuts.widthAnchor.constraint(equalTo: view.widthAnchor, multiplier: 0.6, constant: 80),
+                span,
                 meter.widthAnchor.constraint(equalTo: shortcuts.widthAnchor),
                 meter.centerYAnchor.constraint(equalTo: mic.centerYAnchor),
                 thumb.elapsed.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16),

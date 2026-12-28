@@ -153,7 +153,7 @@ struct FoilTestedTargetsPanel: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Where to test")
                 .font(.callout.weight(.semibold))
-            ForEach(FoilDictationLoopPresenter.betaGuidancePresentation()) { item in
+            ForEach(FoilDictationLoopPresenter.betaGuidancePresentation(deviceName: Studio.deviceName)) { item in
                 FoilSetupRow(title: item.title, detail: item.detail, systemImage: item.systemImage)
             }
         }
@@ -200,7 +200,7 @@ struct FoilRouteFirstOnboardingPanel<ProviderEditor: View>: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                ForEach(FoilDictationLoopPresenter.routeChoicePresentation()) { route in
+                ForEach(FoilDictationLoopPresenter.routeChoicePresentation(deviceName: Studio.deviceName)) { route in
                     FoilRouteChoiceButton(route: route, selectedRouteID: $selectedRouteID)
                 }
             }
@@ -235,7 +235,7 @@ struct FoilRouteFirstOnboardingPanel<ProviderEditor: View>: View {
     private var iPhoneAPIKeyRouteDetails: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 10) {
-                ForEach(FoilDictationLoopPresenter.iPhoneAPIKeySetupPresentation()) { item in
+                ForEach(FoilDictationLoopPresenter.iPhoneAPIKeySetupPresentation(deviceName: Studio.deviceName)) { item in
                     FoilSetupRow(title: item.title, detail: item.detail, systemImage: item.systemImage)
                 }
             }
