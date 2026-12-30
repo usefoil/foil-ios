@@ -7,6 +7,7 @@ import UIKit
 /// No document context is read and key presses go only to the host.
 @MainActor
 final class TypingKeys: UIStackView {
+    private var colors: KeyboardPalette?
     private var shifted = false
     private var symbols = false
     var insert: ((String) -> Void)?
@@ -101,6 +102,18 @@ final class TypingKeys: UIStackView {
         bottom.addArrangedSubview(key("Space") { [weak self] in self?.insert?(" ") })
         bottom.addArrangedSubview(key("Return") { [weak self] in self?.insert?("\n") })
         bottom.addArrangedSubview(mode)
+        if let colors { apply(colors) }
+    }
+
+    func apply(_ palette: KeyboardPalette) {
+        colors = palette
+        message.textColor = palette.text
+        for case let row as UIStackView in rows.arrangedSubviews {
+            for case let button as UIButton in row.arrangedSubviews {
+                button.layer.cornerRadius = 6
+                palette.styleKey(button)
+            }
+        }
     }
 
     @objc private func changeKeyboard(_ sender: UIView, event: UIEvent) { nextKeyboard?(sender, event) }
@@ -118,9 +131,6 @@ final class TypingKeys: UIStackView {
         button.setTitle(text, for: .normal)
         button.titleLabel?.font = .preferredFont(forTextStyle: .body)
         button.titleLabel?.adjustsFontSizeToFitWidth = true
-        button.tintColor = .label
-        button.backgroundColor = Studio.key
-        button.layer.cornerRadius = 6
         button.addAction(UIAction { _ in action() }, for: .touchUpInside)
         return button
     }

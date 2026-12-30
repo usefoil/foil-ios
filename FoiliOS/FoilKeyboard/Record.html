@@ -5,11 +5,17 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <style>
 body { margin:0; overflow:hidden; background:transparent; }
-button { border:0; background:#0b4144; color:#ffc34e; box-shadow:inset 0 0 0 1px #96e3cf66; display:grid;
+button { --fill:#0a0a0b; --glyph:white; appearance:none; border:0;
+ background:var(--fill); color:var(--glyph); box-shadow:var(--rim, none); display:grid;
  place-items:center; width:100vw; height:100vh; padding:0; border-radius:50%; touch-action:manipulation; }
+button[data-appearance=dark] { --fill:white; --glyph:#0a0a0b }
+button[data-finish=brushed] { --fill:linear-gradient(#292930,#070708); --glyph:white;
+ --rim:inset 0 0 0 1px #66676e, inset 0 0 0 4px #e3e4e6 }
+button[data-finish=brushed][data-contrast=high] { --fill:#070708; --rim:none }
+button:focus-visible { outline:2px solid currentColor; outline-offset:-7px }
 button:active { opacity:.75 }
-button:disabled { background:#666; color:white }
-button.recording { background:#df272e }
+button:disabled { background:#626267; color:white }
+button.recording { background:#bf1d28; color:white }
 button.recording svg { display:none }
 button.recording:after { content:''; background:white; width:26px; height:26px; border-radius:6px }
 </style>

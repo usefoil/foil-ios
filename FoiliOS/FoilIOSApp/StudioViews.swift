@@ -1,12 +1,19 @@
 import SwiftUI
 
 struct StudioBrand: View {
+    var finish: FoilTheme = .ink
+
     var body: some View {
         HStack(spacing: 5) {
             Image(uiImage: Studio.mark).accessibilityHidden(true)
             Text("Foil").font(.headline)
         }
-        .foregroundStyle(Color(uiColor: Studio.accent))
+        .foregroundStyle(finish == .brushed ? Color.black : Color(uiColor: FoilTheme.inkColor))
+        .padding(.horizontal, finish == .brushed ? 10 : 0)
+        .padding(.vertical, finish == .brushed ? 5 : 0)
+        .background {
+            if finish == .brushed { BrushedSurface().clipShape(Capsule()) }
+        }
     }
 }
 

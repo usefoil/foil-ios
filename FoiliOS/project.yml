@@ -122,6 +122,9 @@ targets:
       - path: FoilKeyboard/KeyboardViewController+Layout.swift
       - path: FoilKeyboard/KeyboardViewController+Direct.swift
       - path: FoilKeyboard/KeyboardRecorder.swift
+      - path: FoilKeyboard/KeyboardTheme.swift
+      - path: FoilKeyboard/Record.html
+        buildPhase: resources
     dependencies:
       - target: FoilIOS
     settings:
@@ -130,3 +133,15 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: com.neonwatty.FoilIOSTests
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Foil iOS.app/Foil iOS"
+  FoilThemeUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: FoilThemeUITests
+    dependencies:
+      - target: FoilIOS
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.neonwatty.FoilThemeUITests
+        TEST_TARGET_NAME: FoilIOS

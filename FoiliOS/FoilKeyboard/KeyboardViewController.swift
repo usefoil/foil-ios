@@ -4,6 +4,7 @@ import UIKit
 #endif
 
 class KeyboardViewController: UIInputViewController {
+    let face = KeyboardFace()
     let thumb = ThumbControls()
     let bridge = FoilKeyboardBridge()
     var history = DictationHistory.shared
@@ -35,6 +36,9 @@ class KeyboardViewController: UIInputViewController {
     let typeButton = UIButton(type: .system)
     var prefersTyping = false
     var directMessage: String?
+    #if KEYBOARD_TESTS
+    var recorderPage: URL?
+    #endif
     var recorder: KeyboardRecorder?
     var recorderInstance: UUID?
     var directMac: WiFiPairing?
@@ -55,6 +59,7 @@ class KeyboardViewController: UIInputViewController {
         configureControls()
         layoutKeyboard()
         configureTyping()
+        installTheme()
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -82,6 +87,7 @@ class KeyboardViewController: UIInputViewController {
     private func preparePresentation() {
         awaitingInputBounds = false
         globe.isHidden = !needsInputModeSwitchKey
+        applyTheme(hasFullAccess ? FoilTheme.current() : .ink)
         restoreLayout()
         directMac = nil
         if hasFullAccess, let saved = pairingStore.load() {
@@ -196,13 +202,6 @@ class KeyboardViewController: UIInputViewController {
         textDocumentProxy.insertText(text)
     }
 
-    @objc func insertLatest() {
-        guard hasFullAccess, bridge.load().insertableTranscript() != nil else { return }
-        target = nil
-        if let transcript = bridge.consumeTranscriptForInsertion() { deliverTranscript(transcript) }
-        refresh()
-    }
-
     @objc func clearLatest() {
         guard hasFullAccess else { return }
         if directID != nil {
@@ -225,7 +224,10 @@ class KeyboardViewController: UIInputViewController {
     func refresh() {
         let now = Date()
         let access = hasFullAccess
-        if !access { thumb.reset() }
+        if !access {
+            if theme != .ink { applyTheme(.ink) }
+            thumb.reset()
+        }
         let state = access ? channel.current(at: now) : nil
         var snapshot = access ? bridge.load() : .initial
         if let command = pending {
@@ -272,8 +274,7 @@ class KeyboardViewController: UIInputViewController {
         let ready = snapshot.insertableTranscript() != nil
         insert.isHidden = !ready
         let recording = state?.phase == .recording
-        var canCancel = recording && pending?.action == .start
-        canCancel = canCancel || directID != nil
+        let canCancel = (recording && pending?.action == .start) || directID != nil
         let clearTitle = canCancel ? "Discard" : "Clear"
         if clear.currentTitle != clearTitle { clear.setTitle(clearTitle, for: .normal) }
         clear.isHidden = !canCancel && !ready
@@ -341,9 +342,7 @@ class KeyboardViewController: UIInputViewController {
         mic.isEnabled = enabled
         mic.accessibilityLabel = sessionRequest != nil ? "Cancel start" : (recording ? "Stop recording" : title)
         mic.accessibilityHint = hint
-        let tint: UIColor = recording ? .systemRed : (enabled ? Studio.teal : .systemGray)
-        mic.backgroundColor = tint
-        mic.tintColor = enabled && !recording && sessionRequest == nil ? Studio.gold : .white
+        face.updateMic(mic, palette: palette, recording: recording, enabled: enabled)
         let symbol = sessionRequest != nil ? "xmark" : recording ? "stop.fill" : (state?.phase == .processing ? "waveform" : "mic.fill")
         mic.setImage(UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 32)), for: .normal)
     }

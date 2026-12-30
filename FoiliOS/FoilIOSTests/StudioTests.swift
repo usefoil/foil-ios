@@ -65,8 +65,15 @@ extension StudioTests {
         keyboard.loadViewIfNeeded()
         window.addSubview(keyboard.view)
         defer { keyboard.view.removeFromSuperview() }
-        keyboard.thumb.remember("Sample")
+        keyboard.thumb.remember("My thumbs just filed for early retirement.")
         keyboard.refresh()
+        for theme in [FoilTheme.ink, .brushed] {
+            keyboard.applyTheme(theme)
+            try checkKeyboardLayouts(keyboard, in: window, theme: theme)
+        }
+    }
+
+    private func checkKeyboardLayouts(_ keyboard: TestKeyboard, in window: UIWindow, theme: FoilTheme) throws {
         for style in [UIUserInterfaceStyle.light, .dark] {
             window.overrideUserInterfaceStyle = style
             window.layoutIfNeeded()
@@ -81,7 +88,9 @@ extension StudioTests {
                     XCTAssertTrue(view.hitTest(mic.center, with: nil) === mic)
                     XCTAssertEqual(mic.bounds.width, balanced ? 86 : 80)
                     XCTAssertEqual(mic.frame.midX, balanced ? width / 2 : (left ? 66 : width - 66), accuracy: 1)
-                    XCTAssertEqual(mic.tintColor, Studio.gold)
+                    let icon: UIColor = theme == .brushed ? .white : FoilTheme.paper
+                    XCTAssertEqual(mic.tintColor.resolvedColor(with: view.traitCollection),
+                                   icon.resolvedColor(with: view.traitCollection))
                     for control in [keyboard.thumb.copy, keyboard.thumb.recent, keyboard.thumb.options] {
                         let frame = control.convert(control.bounds, to: view)
                         XCTAssertFalse(frame.intersects(mic.frame))
@@ -102,9 +111,14 @@ extension StudioTests {
                         let pixel = try XCTUnwrap(image.cgImage?.cropping(to: CGRect(x: 2, y: 2, width: 1, height: 1)))
                         let sample = try XCTUnwrap(pixel.dataProvider?.data)
                         let brightness = try XCTUnwrap(CFDataGetBytePtr(sample))[1]
-                        XCTAssertEqual(brightness < 128, style == .dark, "Rendered keyboard must match the window")
+                        if theme == .ink {
+                            XCTAssertEqual(brightness < 128, style == .dark, "Rendered keyboard must match the window")
+                        } else {
+                            XCTAssertGreaterThan(brightness, 120)
+                            XCTAssertLessThan(brightness, 225)
+                        }
                         let attachment = XCTAttachment(image: image)
-                        attachment.name = String(Int(width)) + layout + (style == .light ? "Light" : "Dark")
+                        attachment.name = "layout-\(theme.rawValue)-\(Int(width))-\(layout)-" + (style == .light ? "light" : "dark")
                         attachment.lifetime = .keepAlways
                         add(attachment)
                     }
@@ -130,7 +144,7 @@ extension StudioTests {
                 if Studio.isPad && width == 1210 {
                     let image = UIGraphicsImageRenderer(bounds: view.bounds).image { view.layer.render(in: $0.cgContext) }
                     let attachment = XCTAttachment(image: image)
-                    attachment.name = style == .light ? "1210TypingLight" : "1210TypingDark"
+                    attachment.name = "typing-\(theme.rawValue)-1210-" + (style == .light ? "light" : "dark")
                     attachment.lifetime = .keepAlways
                     add(attachment)
                 }

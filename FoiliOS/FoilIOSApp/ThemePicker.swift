@@ -1,0 +1,120 @@
+import SwiftUI
+
+/// Kept above the tabs so an update never recreates navigation or session state.
+@MainActor @Observable
+final class FoilAppearance {
+    private(set) var finish = FoilTheme.current()
+
+    func select(_ choice: FoilTheme) {
+        FoilTheme.save(choice)
+        finish = FoilTheme.current()
+    }
+
+    var switchTint: Color { Color(uiColor: finish.switchTrack) }
+}
+
+struct ThemePicker: View {
+    @Environment(FoilAppearance.self) private var appearance
+    @Environment(\.dynamicTypeSize) private var textSize
+    @State private var showing = false
+    @FocusState private var rowFocused: Bool
+    @AccessibilityFocusState private var rowAnnounced: Bool
+
+    var body: some View {
+        Button {
+            showing = true
+        } label: {
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    title.fixedSize()
+                    Spacer(minLength: 8)
+                    value.fixedSize()
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    title
+                    value
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .listRowInsets(EdgeInsets())
+        .focused($rowFocused)
+        .accessibilityFocused($rowAnnounced)
+        .accessibilityLabel("Theme")
+        .accessibilityValue(appearance.finish.title)
+        .accessibilityHint("Choose the finish for Foil and Foil Keyboard.")
+        .accessibilityIdentifier("foil-theme")
+        .popover(isPresented: $showing, attachmentAnchor: .point(.top), arrowEdge: .bottom) {
+            options
+                .presentationCompactAdaptation(.popover)
+                .presentationBackground(Color(uiColor: FoilTheme.paper))
+                .onDisappear {
+                    rowFocused = true
+                    rowAnnounced = true
+                }
+        }
+    }
+
+    private var title: some View {
+        HStack(spacing: 16) {
+            Image(systemName: "sparkles").frame(width: 24)
+            Text("Theme")
+        }
+    }
+
+    private var value: some View {
+        HStack(spacing: 7) {
+            ThemePreview(finish: appearance.finish, chip: true)
+            Text(appearance.finish.title)
+            Image(systemName: "chevron.up.chevron.down")
+                .font(.footnote.weight(.medium))
+        }.foregroundStyle(Color(uiColor: FoilTheme.secondary))
+    }
+
+    private var options: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                ForEach(FoilTheme.allCases, id: \.self) { finish in
+                    option(finish)
+                }
+            }.padding(6)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(idealWidth: textSize.isAccessibilitySize ? 340 : 298)
+        .fixedSize(horizontal: true, vertical: true)
+    }
+
+    private func option(_ finish: FoilTheme) -> some View {
+        let selected = appearance.finish == finish
+        return Button {
+            appearance.select(finish)
+            showing = false
+        } label: {
+            HStack(spacing: 12) {
+                ThemePreview(finish: finish)
+                Text(finish.title)
+                    .font(.body.weight(selected ? .semibold : .regular))
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                if selected {
+                    Image(systemName: "checkmark").font(.body.bold())
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .foregroundStyle(Color(uiColor: FoilTheme.inkColor))
+            .background(selected ? Color(uiColor: FoilTheme.side) : .clear, in: .rect(cornerRadius: 12))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(finish.title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("foil-theme-\(finish.rawValue)")
+    }
+}

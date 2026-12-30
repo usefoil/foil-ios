@@ -6,16 +6,22 @@ import UIKit
 import SwiftUI
 
 private struct SessionLink: View {
+    var colors: KeyboardPalette
     let prepare: () -> URL?
 
     var body: some View {
         Link(destination: URL(string: "foilios://keyboard-session")!) {
             Image(systemName: "mic.fill")
                 .font(.system(size: 32, weight: .medium))
-                .foregroundStyle(Color(uiColor: Studio.gold))
+                .foregroundStyle(Color(uiColor: colors.micIcon))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color(uiColor: Studio.teal), in: Circle())
-                .overlay(Circle().strokeBorder(Color(uiColor: Studio.accent).opacity(0.4), lineWidth: 1))
+                .background(Color(uiColor: colors.micFill), in: Circle())
+                .overlay {
+                    if colors.metal && !colors.flat {
+                        Circle().strokeBorder(Color(uiColor: FoilTheme.color(0xE3E4E6)), lineWidth: 4)
+                        Circle().strokeBorder(Color(uiColor: FoilTheme.color(0x66676E)), lineWidth: 1)
+                    }
+                }
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Start session in Foil")
@@ -34,9 +40,8 @@ extension KeyboardViewController {
         view.accessibilityIdentifier = "foil-keyboard-root"
         status.accessibilityIdentifier = "foil-keyboard-status"
         detail.accessibilityIdentifier = "foil-keyboard-message"
-        status.font = .preferredFont(forTextStyle: .subheadline).withSize(15)
+        status.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: .systemFont(ofSize: 15, weight: .semibold))
         detail.font = .preferredFont(forTextStyle: .footnote)
-        detail.textColor = .secondaryLabel
         for label in [status, detail] {
             label.textAlignment = .center
             label.adjustsFontForContentSizeCategory = true
@@ -68,7 +73,6 @@ extension KeyboardViewController {
 
     func configureTyping() {
         typingKeys.translatesAutoresizingMaskIntoConstraints = false
-        typingKeys.backgroundColor = Studio.keyboard
         typingKeys.isHidden = true
         view.addSubview(typingKeys)
         typingKeys.insert = { [weak self] text in
@@ -121,19 +125,15 @@ extension KeyboardViewController {
                 surface.bottomAnchor.constraint(equalTo: view.bottomAnchor)
             ])
         }
-        view.backgroundColor = Studio.keyboard
-        view.tintColor = Studio.accent
         let height = view.heightAnchor.constraint(equalToConstant: Self.inputHeight)
         height.priority = .defaultHigh
         height.isActive = true
         configureShortcuts()
-        let brand = UILabel()
+        let brand = face.brand
         brand.text = "Foil"
-        brand.font = .systemFont(ofSize: 16, weight: .semibold)
-        brand.textColor = Studio.accent
-        let mark = UIImageView(image: Studio.mark)
+        brand.font = .systemFont(ofSize: 16, weight: .bold)
+        let mark = face.mark
         mark.accessibilityIdentifier = "foil-keyboard-mark"
-        mark.tintColor = Studio.accent
         let logo = UIStackView(arrangedSubviews: [mark, brand])
         logo.spacing = 4
         let actions = UIStackView(arrangedSubviews: [insert, clear])
@@ -153,9 +153,6 @@ extension KeyboardViewController {
         }
         for button in [globe, typeButton, space, enter, delete] {
             button.layer.cornerRadius = 10
-            button.backgroundColor = button === space ? Studio.surface : Studio.key
-            button.tintColor = .label
-            button.setTitleColor(.label, for: .normal)
             keys.addArrangedSubview(button)
             if button !== space {
                 let width = button.widthAnchor.constraint(equalToConstant: 49)
@@ -166,8 +163,8 @@ extension KeyboardViewController {
         }
         for button in [insert, clear, fallback] {
             button.heightAnchor.constraint(equalToConstant: 44).isActive = true
-            button.layer.cornerRadius = 21
-            button.backgroundColor = Studio.surface
+            button.layer.cornerCurve = .circular
+            button.layer.cornerRadius = 22
             button.widthAnchor.constraint(greaterThanOrEqualToConstant: 104).isActive = true
         }
         let shortcuts = thumb.shortcuts
@@ -202,7 +199,7 @@ extension KeyboardViewController {
         restoreLayout()
         #if DEBUG || FOIL_LOCAL_HANDOFF
         // The App Store build keeps the app switch in the user's hands (4.4.1).
-        let host = UIHostingController(rootView: SessionLink { [weak self] in
+        let host = UIHostingController(rootView: SessionLink(colors: palette) { [weak self] in
             self?.prepareSession(manual: false)?.url
         })
         addChild(host)
@@ -221,6 +218,13 @@ extension KeyboardViewController {
         sessionLink = link
         #endif
     }
+
+    #if DEBUG || FOIL_LOCAL_HANDOFF
+    func updateSessionLink(_ colors: KeyboardPalette) {
+        let host = children.compactMap { $0 as? UIHostingController<SessionLink> }.first
+        host?.rootView.colors = colors
+    }
+    #endif
 }
 
 /// Split the bars around the center mic or keep them in the shortcut area.
@@ -237,7 +241,6 @@ final class KeyboardLevelMeter: UIView {
         for bar in bars {
             bar.bounds.size = CGSize(width: 5, height: 5)
             bar.layer.cornerRadius = 2.5
-            bar.backgroundColor = Studio.accent
             addSubview(bar)
         }
     }
