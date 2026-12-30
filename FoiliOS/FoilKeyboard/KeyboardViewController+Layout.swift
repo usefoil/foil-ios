@@ -59,8 +59,6 @@ extension KeyboardViewController {
         insert.setTitle("Insert latest", for: .normal)
         insert.addTarget(self, action: #selector(insertLatest), for: .touchUpInside)
         clear.accessibilityIdentifier = "foil-keyboard-clear-latest"
-        clear.setTitleColor(.systemRed, for: .normal)
-        clear.setTitleColor(.secondaryLabel, for: .highlighted)
         clear.setTitle("Clear", for: .normal)
         clear.addTarget(self, action: #selector(clearLatest), for: .touchUpInside)
         fallback.setTitle("Use app", for: .normal)

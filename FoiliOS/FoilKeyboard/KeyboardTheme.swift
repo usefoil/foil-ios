@@ -188,10 +188,11 @@ extension KeyboardViewController {
             if button === thumb.space { colors.styleAction(button) } else { colors.styleKey(button) }
         }
         colors.styleAction(insert)
-        clear.backgroundColor = colors.shortcut
+        clear.backgroundColor = theme == .brushed ? .white : colors.key
         colors.outline(clear)
         let darkBackground = theme == .chrome || (theme != .brushed && colors.dark)
         clear.setTitleColor(darkBackground ? FoilTheme.color(0xFF9094) : colors.stop, for: .normal)
+        clear.setTitleColor(colors.text, for: .highlighted)
         typingKeys.apply(colors)
         thumb.panel.apply(colors)
         styleShortcuts()

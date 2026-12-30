@@ -74,6 +74,33 @@ final class FoilThemeTests: XCTestCase {
         }
     }
 
+    func testClearAndDiscardStayLegibleWhilePressed() throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let keyboard = TestKeyboard()
+        window.addSubview(keyboard.view)
+        defer { keyboard.view.removeFromSuperview() }
+        let button = keyboard.clear
+        for theme in FoilTheme.allCases {
+            for style in [UIUserInterfaceStyle.light, .dark] {
+                for contrast in [UIAccessibilityContrast.normal, .high] {
+                    window.overrideUserInterfaceStyle = style
+                    window.traitOverrides.accessibilityContrast = contrast
+                    window.layoutIfNeeded()
+                    keyboard.applyTheme(theme)
+                    let traits = button.traitCollection
+                    let fill = try XCTUnwrap(button.backgroundColor).resolvedColor(with: traits)
+                    for pressed in [false, true] {
+                        button.isHighlighted = pressed
+                        let label = try XCTUnwrap(button.currentTitleColor).resolvedColor(with: traits)
+                        checkContrast(label, fill)
+                    }
+                    button.isHighlighted = false
+                }
+            }
+        }
+    }
+
     private func checkContrast(_ text: UIColor, _ fill: UIColor, minimum: CGFloat = 4.5) {
         func luminance(_ color: UIColor) -> CGFloat {
             var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
