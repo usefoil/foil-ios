@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct StudioSettings<History: View>: View {
+    @Environment(FoilAppearance.self) private var appearance
     @ObservedObject var provider: TranscriptionController
     @Binding var microphone: FoilMicrophoneSetupState
     let setup: () -> Void
@@ -22,6 +23,7 @@ struct StudioSettings<History: View>: View {
                                         .frame(maxWidth: .infinity)
                                         .disabled(provider.retrying)
                                 }
+                                .background(Color(uiColor: FoilTheme.paper))
                                 .navigationTitle("My Mac")
                             } label: { macLabel }
                             .disabled(provider.retrying)
@@ -31,7 +33,8 @@ struct StudioSettings<History: View>: View {
                     }
                     Button("Keyboard setup", systemImage: "keyboard", action: setup)
                 }
-                .listRowBackground(Color(uiColor: Studio.surface))
+                .listRowBackground(Color(uiColor: FoilTheme.side))
+                .listRowSeparatorTint(Color(uiColor: FoilTheme.rule))
 
                 Section {
                     if provider.useMac {
@@ -51,35 +54,27 @@ struct StudioSettings<History: View>: View {
                         }
                     }
                 }
-                .listRowBackground(Color(uiColor: Studio.surface))
+                .listRowBackground(Color(uiColor: FoilTheme.side))
+                .listRowSeparatorTint(Color(uiColor: FoilTheme.rule))
 
-                history().listRowBackground(Color(uiColor: Studio.surface))
+                history()
+                    .listRowBackground(Color(uiColor: FoilTheme.side))
+                    .listRowSeparatorTint(Color(uiColor: FoilTheme.rule))
 
-                Section("App") {
-                    NavigationLink {
-                        Form { FoilAccessView(microphone: $microphone, showSettings: true) }
-                            .navigationTitle("Permissions")
-                    } label: { Label("Permissions", systemImage: "hand.raised") }
-                    NavigationLink { DictationTrailView() } label: { Label("Dictation activity", systemImage: "list.bullet") }
-                    Button("Setup & tools", systemImage: "slider.horizontal.3", action: tools)
-                    NavigationLink { PrivacyPolicyView() } label: { Label("Privacy policy", systemImage: "lock") }
-                    NavigationLink {
-                        Form {
-                            StudioBrand()
-                            LabeledContent("Version", value: version("CFBundleShortVersionString"))
-                            LabeledContent("Build", value: version("CFBundleVersion"))
-                        }.navigationTitle("About Foil")
-                    } label: { Label("About Foil", systemImage: "info.circle") }
-                }
-                .listRowBackground(Color(uiColor: Studio.surface))
+                AppSettingsSection(microphone: $microphone, tools: tools)
             }
+            .tint(Color(uiColor: FoilTheme.inkColor))
             .scrollContentBackground(.hidden)
             .frame(maxWidth: Studio.isPad ? 700 : .infinity)
             .frame(maxWidth: .infinity)
-            .background(Color(uiColor: Studio.paper))
+            .background(Color(uiColor: FoilTheme.paper))
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(Studio.isPad ? .inline : .automatic)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { StudioBrand() } }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    StudioBrand(finish: appearance.finish)
+                }
+            }
         }
     }
 
@@ -90,6 +85,35 @@ struct StudioSettings<History: View>: View {
             Label("My Mac", systemImage: "laptopcomputer")
         }
     }
+}
+
+struct AppSettingsSection: View {
+    @Environment(FoilAppearance.self) private var appearance
+    @Binding var microphone: FoilMicrophoneSetupState
+    let tools: () -> Void
+
+    var body: some View {
+        Section("App") {
+            if FoilTheme.canChoose { ThemePicker() }
+            NavigationLink {
+                Form { FoilAccessView(microphone: $microphone, showSettings: true) }
+                    .foilForm()
+                    .navigationTitle("Permissions")
+            } label: { Label("Permissions", systemImage: "hand.raised") }
+            NavigationLink { DictationTrailView() } label: { Label("Dictation activity", systemImage: "list.bullet") }
+            Button("Setup & tools", systemImage: "slider.horizontal.3", action: tools)
+            NavigationLink { PrivacyPolicyView() } label: { Label("Privacy policy", systemImage: "lock") }
+            NavigationLink {
+                Form {
+                    StudioBrand(finish: appearance.finish)
+                    LabeledContent("Version", value: version("CFBundleShortVersionString"))
+                    LabeledContent("Build", value: version("CFBundleVersion"))
+                }.foilForm().navigationTitle("About Foil")
+            } label: { Label("About Foil", systemImage: "info.circle") }
+        }
+        .listRowBackground(Color(uiColor: FoilTheme.side))
+        .listRowSeparatorTint(Color(uiColor: FoilTheme.rule))
+    }
 
     private func version(_ key: String) -> String {
         Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "—"
@@ -97,6 +121,7 @@ struct StudioSettings<History: View>: View {
 }
 
 struct DirectDictationToggle: View {
+    @Environment(FoilAppearance.self) private var appearance
     @ObservedObject var provider: TranscriptionController
     let microphone: FoilMicrophoneSetupState
     let changeMode: (Bool) -> Void
@@ -105,7 +130,7 @@ struct DirectDictationToggle: View {
         Toggle(isOn: Binding(get: { provider.directEnabled }, set: changeMode)) {
             Label("Dictate in place", systemImage: "mic")
         }
-        .tint(Color(uiColor: Studio.switchOn))
+        .tint(appearance.switchTint)
         .accessibilityIdentifier("foil-direct-toggle")
         .disabled(provider.retrying || provider.mac == nil || (!provider.directEnabled && microphone != .allowed))
         if let error = provider.directError {

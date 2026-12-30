@@ -46,7 +46,8 @@ struct HistoryTabs: View {
     private var matches: [DictationHistory.Entry] {
         contents.entries.filter { query.isEmpty || $0.text.localizedCaseInsensitiveContains(query) }
     }
-    private let accent = Color(uiColor: Studio.accent)
+    @Environment(FoilAppearance.self) private var appearance
+    private let accent = Color(uiColor: FoilTheme.inkColor)
     private var store: DictationHistory { provider.history }
 
     var body: some View {
@@ -136,7 +137,7 @@ struct HistoryTabs: View {
                     }
             }
                 .navigationTitle("History")
-                .toolbar { ToolbarItem(placement: .topBarTrailing) { StudioBrand() } }
+                .toolbar { ToolbarItem(placement: .topBarTrailing) { StudioBrand(finish: appearance.finish) } }
                 .safeAreaInset(edge: .bottom) {
                     recovery.animation(reduceMotion ? nil : .snappy, value: contents.clips.count)
                 }
@@ -147,6 +148,7 @@ struct HistoryTabs: View {
         NavigationStack {
             transcriptList(matches)
                 .navigationTitle("Search")
+                .toolbar { ToolbarItem(placement: .topBarTrailing) { StudioBrand(finish: appearance.finish) } }
                 .modifier(HistorySearch(query: $query))
         }
     }
@@ -287,7 +289,7 @@ struct HistoryTabs: View {
                     var updated = preferences
                     updated.keepFailures = enabled
                     configure(updated)
-                })).tint(Color(uiColor: Studio.switchOn)).disabled(!loaded)
+                })).tint(appearance.switchTint).disabled(!loaded)
                 Button("Clear history", systemImage: "trash", role: .destructive) { clearing = true }
                     .disabled(deleting || (contents.entries.isEmpty && contents.damaged.isEmpty))
                     .alert("Delete all saved transcripts on this \(Studio.deviceName)?", isPresented: $clearing) {

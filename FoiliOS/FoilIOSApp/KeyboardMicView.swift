@@ -2,6 +2,7 @@ import AVFoundation
 import SwiftUI
 
 struct KeyboardMicView: View {
+    @Environment(\.foilFinish) private var finish
     let session: KeyboardMicSession
     @Binding var microphone: FoilMicrophoneSetupState
     @Environment(\.openURL) private var openURL
@@ -49,10 +50,14 @@ struct KeyboardMicView: View {
                       systemImage: active ? "stop.fill" : (microphone.needsSettings ? "mic.slash.fill" : "mic.fill"))
                     .labelStyle(.iconOnly)
                     .font(.system(size: 60, weight: .medium))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(active ? Color.white : finish.actionText)
                     .frame(width: 154, height: 154)
-                    .background(active ? Color.red : Color.indigo, in: Circle())
-                    .background((active ? Color.red : Color.indigo).opacity(0.1), in: Circle().inset(by: -12))
+                    .background {
+                        if active { Circle().fill(Color(uiColor: FoilTheme.color(0xBD2633))) }
+                        else { FinishSurface(finish: finish, action: true).clipShape(Circle()) }
+                    }
+                    .overlay { Circle().strokeBorder(Color(uiColor: FoilTheme.inkColor)) }
+                    .background { FinishSurface(finish: finish).clipShape(Circle()).padding(-12) }
                     .padding(12)
             }
             .buttonStyle(.plain)
@@ -74,6 +79,7 @@ struct KeyboardMicView: View {
                 DictationPausePicker()
                 if provider != nil && !onMac {
                     Toggle("Transcribe with Groq", isOn: $useGroq)
+                        .tint(Color(uiColor: finish.switchTrack))
                         .padding().background(.thinMaterial, in: .rect(cornerRadius: 18))
                 }
             }

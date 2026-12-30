@@ -78,7 +78,7 @@ struct FoilAdvancedSupportDisclosure: View {
         } label: {
             Label("Complete", systemImage: "checkmark.circle")
         }
-        .buttonStyle(.borderedProminent)
+        .studioProminent()
         .accessibilityIdentifier("complete-fake-transcript-button")
 
         Button {

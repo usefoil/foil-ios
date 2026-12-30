@@ -38,7 +38,7 @@ extension KeyboardViewController {
     func showRecorder() {
         let instance = UUID()
         recorderInstance = instance
-        guard let control = KeyboardRecorder(receive: { [weak self] event, data in
+        guard let control = KeyboardRecorder(page: recorderPage, theme: theme, receive: { [weak self] event, data in
             guard let self, self.recorderInstance == instance else { return }
             self.receiveDirect(event, data)
         }) else {

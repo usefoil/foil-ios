@@ -16,6 +16,7 @@ struct TranscriptSheet: View {
                 Text(entry.text).font(.title3).textSelection(.enabled).privacySensitive()
                     .frame(maxWidth: .infinity, alignment: .leading).padding()
             }
+            .background(Color(uiColor: FoilTheme.paper))
             .safeAreaInset(edge: .bottom) {
                 VStack {
                     Button { copy(); dismiss() } label: {
@@ -95,6 +96,7 @@ struct RecoverySheet: View {
                     if let problem { Text(problem).foregroundStyle(.red) }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding()
             }
+            .background(Color(uiColor: FoilTheme.paper))
             .safeAreaInset(edge: .bottom) {
                 VStack {
                     if working {

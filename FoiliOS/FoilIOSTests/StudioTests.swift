@@ -65,8 +65,18 @@ extension StudioTests {
         keyboard.loadViewIfNeeded()
         window.addSubview(keyboard.view)
         defer { keyboard.view.removeFromSuperview() }
-        keyboard.thumb.remember("Sample")
+        keyboard.thumb.remember("My thumbs just filed for early retirement.")
         keyboard.refresh()
+        var cases = 0
+        for theme in FoilTheme.allCases {
+            keyboard.applyTheme(theme)
+            cases += try checkKeyboardLayouts(keyboard, in: window, theme: theme)
+        }
+        XCTAssertEqual(cases, 192)
+    }
+
+    private func checkKeyboardLayouts(_ keyboard: TestKeyboard, in window: UIWindow, theme: FoilTheme) throws -> Int {
+        var cases = 0
         for style in [UIUserInterfaceStyle.light, .dark] {
             window.overrideUserInterfaceStyle = style
             window.layoutIfNeeded()
@@ -81,7 +91,14 @@ extension StudioTests {
                     XCTAssertTrue(view.hitTest(mic.center, with: nil) === mic)
                     XCTAssertEqual(mic.bounds.width, balanced ? 86 : 80)
                     XCTAssertEqual(mic.frame.midX, balanced ? width / 2 : (left ? 66 : width - 66), accuracy: 1)
-                    XCTAssertEqual(mic.tintColor, Studio.gold)
+                    cases += 1
+                    let icon: UIColor = switch theme {
+                    case .ink: FoilTheme.paper
+                    case .brushed, .folded: .white
+                    case .chrome: FoilTheme.color(0x060607)
+                    }
+                    XCTAssertEqual(mic.tintColor.resolvedColor(with: view.traitCollection),
+                                   icon.resolvedColor(with: view.traitCollection))
                     for control in [keyboard.thumb.copy, keyboard.thumb.recent, keyboard.thumb.options] {
                         let frame = control.convert(control.bounds, to: view)
                         XCTAssertFalse(frame.intersects(mic.frame))
@@ -102,9 +119,17 @@ extension StudioTests {
                         let pixel = try XCTUnwrap(image.cgImage?.cropping(to: CGRect(x: 2, y: 2, width: 1, height: 1)))
                         let sample = try XCTUnwrap(pixel.dataProvider?.data)
                         let brightness = try XCTUnwrap(CFDataGetBytePtr(sample))[1]
-                        XCTAssertEqual(brightness < 128, style == .dark, "Rendered keyboard must match the window")
+                        switch theme {
+                        case .ink, .folded:
+                            XCTAssertEqual(brightness < 128, style == .dark, "Rendered keyboard must match the window")
+                        case .brushed:
+                            XCTAssertGreaterThan(brightness, 120)
+                            XCTAssertLessThan(brightness, 225)
+                        case .chrome:
+                            XCTAssertLessThan(brightness, 65)
+                        }
                         let attachment = XCTAttachment(image: image)
-                        attachment.name = String(Int(width)) + layout + (style == .light ? "Light" : "Dark")
+                        attachment.name = "layout-\(theme.rawValue)-\(Int(width))-\(layout)-" + (style == .light ? "light" : "dark")
                         attachment.lifetime = .keepAlways
                         add(attachment)
                     }
@@ -127,10 +152,10 @@ extension StudioTests {
                     let center = key.convert(CGPoint(x: key.bounds.midX, y: key.bounds.midY), to: view)
                     XCTAssertTrue(view.hitTest(center, with: nil) === key)
                 }
-                if Studio.isPad && width == 1210 {
+                if width == 375 || (Studio.isPad && width == 1210) {
                     let image = UIGraphicsImageRenderer(bounds: view.bounds).image { view.layer.render(in: $0.cgContext) }
                     let attachment = XCTAttachment(image: image)
-                    attachment.name = style == .light ? "1210TypingLight" : "1210TypingDark"
+                    attachment.name = "typing-\(theme.rawValue)-\(Int(width))-" + (style == .light ? "light" : "dark")
                     attachment.lifetime = .keepAlways
                     add(attachment)
                 }
@@ -138,6 +163,7 @@ extension StudioTests {
             keyboard.prefersTyping = false
             keyboard.updateTyping(access: true, canToggle: true)
         }
+        return cases
     }
 }
 
@@ -173,5 +199,64 @@ extension StudioTests {
         host.rootView = history([recent, older], recovered: recent.id)
         host.view.layoutIfNeeded()
         XCTAssertEqual(selected, older.id)
+    }
+}
+
+extension StudioTests {
+    /// Diagnostic sample for comparing simulator fixtures on the same host. These
+    /// readings include the host app and XCTest, so no device memory budget is inferred.
+    func testKeyboardRefreshAndFinishChangeCost() throws {
+        let keyboard = TestKeyboard()
+        keyboard.allowed = true
+        keyboard.channel.close()
+        keyboard.bridge.reset()
+        defer { keyboard.bridge.reset() }
+        let view = try XCTUnwrap(keyboard.view)
+        view.frame = CGRect(x: 0, y: 0, width: 390, height: 240)
+        let originalMic = keyboard.mic
+        let originalKeys = keyboard.typingKeys
+        let originalSubviews = view.subviews.count
+        let iterations = 50
+        var rows = ["Scope: simulator XCTest process, 390 x 240 pt, Full Access fixture, no session or pairing.",
+                    "Theme,refreshes,elapsed_ms,mean_ms,footprint_before_bytes,footprint_after_bytes"]
+        for theme in FoilTheme.allCases {
+            keyboard.applyTheme(theme)
+            keyboard.refresh()
+            view.layoutIfNeeded()
+        }
+        for theme in FoilTheme.allCases {
+            let before = footprint()
+            keyboard.applyTheme(theme)
+            let start = CACurrentMediaTime()
+            for _ in 0..<iterations {
+                autoreleasepool {
+                    keyboard.refresh()
+                    view.setNeedsLayout()
+                    view.layoutIfNeeded()
+                }
+            }
+            let elapsed = (CACurrentMediaTime() - start) * 1_000
+            XCTAssertEqual(keyboard.theme, theme)
+            XCTAssertTrue(keyboard.mic === originalMic)
+            XCTAssertTrue(keyboard.typingKeys === originalKeys)
+            XCTAssertEqual(view.subviews.count, originalSubviews)
+            XCTAssertNil(keyboard.recorder)
+            rows.append("\(theme.rawValue),\(iterations),\(elapsed),\(elapsed / Double(iterations)),\(before),\(footprint())")
+        }
+        let attachment = XCTAttachment(string: rows.joined(separator: "\n"))
+        attachment.name = "native-metrics"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private func footprint() -> String {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout.size(ofValue: info) / MemoryLayout<integer_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) { pointer in
+            pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+            }
+        }
+        return result == KERN_SUCCESS ? String(info.phys_footprint) : "unavailable"
     }
 }

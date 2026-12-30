@@ -13,8 +13,12 @@ final class KeyboardRecorder: NSObject, WKScriptMessageHandler, WKNavigationDele
     private let page: URL
     private let receive: (String, String) -> Void
 
-    init?(receive: @escaping (String, String) -> Void) {
-        guard let page = Bundle.main.url(forResource: "Record", withExtension: "html") else { return nil }
+    private var theme: FoilTheme
+    private var appliedStyle: [String: String]?
+
+    init?(page: URL?, theme: FoilTheme, receive: @escaping (String, String) -> Void) {
+        guard let page, page.isFileURL else { return nil }
+        self.theme = theme
         self.page = page
         self.receive = receive
         let config = WKWebViewConfiguration()
@@ -34,8 +38,37 @@ final class KeyboardRecorder: NSObject, WKScriptMessageHandler, WKNavigationDele
         view.navigationDelegate = self
         view.uiDelegate = self
         view.accessibilityIdentifier = "foil-keyboard-recorder"
+        view.registerForTraitChanges([UITraitUserInterfaceStyle.self, UITraitAccessibilityContrast.self]) {
+            [weak self] (_: WKWebView, _: UITraitCollection) in
+            self?.updateStyle()
+        }
         config.userContentController.add(self, name: "recorder")
         view.loadFileURL(page, allowingReadAccessTo: page)
+    }
+
+    func apply(theme: FoilTheme) {
+        self.theme = theme
+        updateStyle()
+    }
+
+    // Mutate only appearance attributes. Reloading Record.html aborts an active clip.
+    private func updateStyle() {
+        guard view.url == page, !view.isLoading else { return }
+        let traits = view.traitCollection
+        let style = [
+            "finish": theme.rawValue,
+            "appearance": traits.userInterfaceStyle == .dark ? "dark" : "light",
+            "contrast": traits.accessibilityContrast == .high ? "high" : "normal"
+        ]
+        guard style != appliedStyle else { return }
+        appliedStyle = style
+        view.callAsyncJavaScript("Object.assign(document.querySelector('button').dataset, style)",
+                                 arguments: ["style": style], in: nil, in: .page, completionHandler: nil)
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        appliedStyle = nil
+        updateStyle()
     }
 
     func close() {

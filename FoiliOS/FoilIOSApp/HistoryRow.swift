@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct HistoryRow: View {
+    @Environment(\.foilFinish) private var finish
     let entry: DictationHistory.Entry
     let recovered: Bool
     let copied: Bool
@@ -25,7 +26,8 @@ struct HistoryRow: View {
                     Image(systemName: copied ? "checkmark" : "doc.on.doc")
                         .contentTransition(.symbolEffect(.replace))
                         .frame(width: 36, height: 36)
-                        .background(Color(uiColor: Studio.mist), in: Circle())
+                        .foregroundStyle(finish.actionText)
+                        .background { FinishSurface(finish: finish, action: true).clipShape(Circle()) }
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }.buttonStyle(.borderless).accessibilityLabel(copied ? "Copied" : "Copy text")
             }

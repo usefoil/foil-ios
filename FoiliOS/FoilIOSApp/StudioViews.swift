@@ -1,12 +1,19 @@
 import SwiftUI
 
 struct StudioBrand: View {
+    var finish: FoilTheme = .ink
+
     var body: some View {
         HStack(spacing: 5) {
             Image(uiImage: Studio.mark).accessibilityHidden(true)
             Text("Foil").font(.headline)
         }
-        .foregroundStyle(Color(uiColor: Studio.accent))
+        .foregroundStyle(finish.headerText)
+        .padding(.horizontal, finish == .ink ? 0 : 10)
+        .padding(.vertical, finish == .ink ? 0 : 5)
+        .background {
+            if finish != .ink { FinishSurface(finish: finish).clipShape(Capsule()) }
+        }
     }
 }
 
@@ -39,6 +46,7 @@ struct StudioStatus: Equatable {
 }
 
 struct StudioConnection: View {
+    @Environment(\.foilFinish) private var finish
     let status: StudioStatus
     let action: () -> Void
     @Environment(\.dynamicTypeSize) private var size
@@ -51,9 +59,9 @@ struct StudioConnection: View {
                         Circle().frame(width: 8, height: 8)
                         Text(status.state).font(.subheadline.weight(.medium))
                     }
-                    .foregroundStyle(status.connected ? Color.mint : Color(uiColor: Studio.gold))
+                    .fontWeight(.semibold)
                     Text(status.title).font(.title3.bold()).privacySensitive()
-                    Text(status.detail).font(.subheadline).foregroundStyle(.white.opacity(0.87))
+                    Text(status.detail).font(.subheadline)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -62,9 +70,8 @@ struct StudioConnection: View {
                 }
                 Image(systemName: "chevron.right").font(.subheadline.weight(.semibold)).opacity(0.75)
             }
-            .foregroundStyle(.white)
             .padding(18)
-            .background(Color(uiColor: Studio.teal), in: .rect(cornerRadius: 20))
+            .finishHeader(finish)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("studio.connection")
@@ -73,6 +80,7 @@ struct StudioConnection: View {
 }
 
 private struct StudioWave: View {
+    @Environment(\.foilFinish) private var finish
     var body: some View {
         Canvas { context, size in
             let heights: [CGFloat] = [10, 20, 37, 24, 58, 80, 64, 32, 74, 96, 48, 68, 35, 21, 38, 18, 9]
@@ -81,7 +89,7 @@ private struct StudioWave: View {
                 let height = fraction * size.height / 100
                 let rect = CGRect(x: CGFloat(index) * step, y: (size.height - height) / 2,
                                   width: step * 0.56, height: height)
-                let color = (7...9).contains(index) ? Color(uiColor: Studio.gold) : .mint.opacity(0.85)
+                let color = finish.headerText.opacity((7...9).contains(index) ? 1 : 0.6)
                 context.fill(Path(roundedRect: rect, cornerRadius: step / 2), with: .color(color))
             }
         }.accessibilityHidden(true)
@@ -89,25 +97,26 @@ private struct StudioWave: View {
 }
 
 struct StudioPairingArt: View {
+    @Environment(\.foilFinish) private var finish
     var body: some View {
         HStack(spacing: 16) {
             Image(systemName: Studio.isPad ? "ipad" : "iphone")
                 .font(.system(size: 70))
                 .overlay { Image(systemName: "qrcode").font(.system(size: 18)) }
             Image(systemName: "wifi").font(.system(size: 26, weight: .medium))
-                .foregroundStyle(Color(uiColor: Studio.gold))
+                .symbolRenderingMode(.monochrome)
             Image(systemName: "laptopcomputer")
                 .font(.system(size: 74))
                 .overlay { Image(uiImage: Studio.mark).scaleEffect(1.4) }
         }
-        .foregroundStyle(.white)
         .frame(maxWidth: .infinity, minHeight: 130)
-        .background(Color(uiColor: Studio.teal), in: .rect(cornerRadius: 20))
+        .finishHeader(finish)
         .accessibilityHidden(true)
     }
 }
 
 struct StudioPairingSteps: View {
+    @Environment(\.foilFinish) private var finish
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             step(1, "Connect your \(Studio.deviceName) and Mac to the **same Wi-Fi network**.")
@@ -121,20 +130,12 @@ struct StudioPairingSteps: View {
     private func step(_ number: Int, _ text: LocalizedStringKey) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Text(String(number)).font(.subheadline.bold())
-                .foregroundStyle(Color(uiColor: Studio.accent))
+                .foregroundStyle(finish.actionText)
                 .padding(6).frame(minWidth: 28)
-                .background(Color(uiColor: Studio.mist), in: Circle())
+                .background { FinishSurface(finish: finish, action: true).clipShape(Circle()) }
             Text(text).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
-    }
-}
-
-extension View {
-    func studioProminent() -> some View {
-        buttonStyle(.borderedProminent)
-            .tint(Color(uiColor: Studio.accent))
-            .foregroundStyle(Color(uiColor: Studio.onAccent))
     }
 }
 

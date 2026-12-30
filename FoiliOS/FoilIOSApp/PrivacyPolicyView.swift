@@ -23,6 +23,7 @@ struct PrivacyPolicyView: View {
             .textSelection(.enabled)
             .padding()
         }
+        .background(Color(uiColor: FoilTheme.paper))
         .navigationTitle("Privacy policy")
         .navigationBarTitleDisplayMode(.inline)
     }

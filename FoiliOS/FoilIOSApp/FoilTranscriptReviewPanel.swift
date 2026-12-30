@@ -35,7 +35,7 @@ struct FoilTranscriptReviewPanel: View {
                     Label(presentation.retryTitle, systemImage: "arrow.clockwise")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .studioProminent()
                 .disabled(!canRetry)
                 .accessibilityIdentifier("transcript-review-retry-recording-button")
 

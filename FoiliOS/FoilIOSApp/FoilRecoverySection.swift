@@ -40,7 +40,7 @@ struct FoilRecoverySection<ProviderEditor: View>: View {
                     } label: {
                         Label("Retry transcription", systemImage: "arrow.clockwise")
                     }
-                    .buttonStyle(.borderedProminent)
+                    .studioProminent()
                     .accessibilityIdentifier("retry-transcription-button")
                 }
 
