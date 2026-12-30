@@ -22,7 +22,7 @@ struct FoilProviderCredentialEditor: View {
                 } label: {
                     Label("Save key", systemImage: "key")
                 }
-                .buttonStyle(.borderedProminent)
+                .studioProminent()
                 .disabled(providerKeyEntry.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .accessibilityIdentifier("save-provider-key-button")
 

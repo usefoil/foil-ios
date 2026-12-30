@@ -123,6 +123,7 @@ targets:
       - path: FoilKeyboard/KeyboardViewController+Direct.swift
       - path: FoilKeyboard/KeyboardRecorder.swift
       - path: FoilKeyboard/KeyboardTheme.swift
+      - path: FoilKeyboard/KeyboardFinish.swift
       - path: FoilKeyboard/Record.html
         buildPhase: resources
     dependencies:

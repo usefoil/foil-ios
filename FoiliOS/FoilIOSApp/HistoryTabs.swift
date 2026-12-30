@@ -148,6 +148,7 @@ struct HistoryTabs: View {
         NavigationStack {
             transcriptList(matches)
                 .navigationTitle("Search")
+                .toolbar { ToolbarItem(placement: .topBarTrailing) { StudioBrand(finish: appearance.finish) } }
                 .modifier(HistorySearch(query: $query))
         }
     }

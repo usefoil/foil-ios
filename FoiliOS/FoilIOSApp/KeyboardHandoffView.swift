@@ -19,6 +19,7 @@ struct AudioLevelBars: View {
 }
 
 struct KeyboardHandoffView: View {
+    @Environment(\.foilFinish) private var finish
     let session: KeyboardMicSession
     private var recording: Bool { session.status?.phase == .recording }
     private var processing: Bool { session.status?.phase == .processing }
@@ -28,14 +29,14 @@ struct KeyboardHandoffView: View {
         VStack(spacing: 18) {
             Spacer()
             ZStack {
-                Circle().fill((recording ? Color.red : .teal).opacity(0.12))
+                FinishSurface(finish: finish).clipShape(Circle())
                 if recording {
                     AudioLevelBars(level: session.status?.level ?? 0)
                 } else if ready {
                     Image(systemName: "mic.fill").font(.system(size: 48, weight: .medium))
-                        .foregroundStyle(.teal)
+                        .foregroundStyle(finish.headerText)
                 } else {
-                    ProgressView().controlSize(.large)
+                    ProgressView().controlSize(.large).tint(finish.headerText)
                 }
             }
             .frame(width: 112, height: 112)
@@ -46,7 +47,7 @@ struct KeyboardHandoffView: View {
                 Text("Swipe right along the bottom edge to go back. Then tap the mic to speak.")
                     .font(.title3).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Image(systemName: "hand.draw").font(.title).foregroundStyle(.teal)
+                Image(systemName: "hand.draw").font(.title).foregroundStyle(.primary)
                     .accessibilityHidden(true)
             } else {
                 Text(recording ? "Listening" : processing ? "Transcribing…" : "Getting ready…")

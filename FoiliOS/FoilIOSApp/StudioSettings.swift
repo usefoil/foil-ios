@@ -23,6 +23,7 @@ struct StudioSettings<History: View>: View {
                                         .frame(maxWidth: .infinity)
                                         .disabled(provider.retrying)
                                 }
+                                .background(Color(uiColor: FoilTheme.paper))
                                 .navigationTitle("My Mac")
                             } label: { macLabel }
                             .disabled(provider.retrying)
@@ -60,25 +61,7 @@ struct StudioSettings<History: View>: View {
                     .listRowBackground(Color(uiColor: FoilTheme.side))
                     .listRowSeparatorTint(Color(uiColor: FoilTheme.rule))
 
-                Section("App") {
-                    if FoilTheme.canChoose { ThemePicker() }
-                    NavigationLink {
-                        Form { FoilAccessView(microphone: $microphone, showSettings: true) }
-                            .navigationTitle("Permissions")
-                    } label: { Label("Permissions", systemImage: "hand.raised") }
-                    NavigationLink { DictationTrailView() } label: { Label("Dictation activity", systemImage: "list.bullet") }
-                    Button("Setup & tools", systemImage: "slider.horizontal.3", action: tools)
-                    NavigationLink { PrivacyPolicyView() } label: { Label("Privacy policy", systemImage: "lock") }
-                    NavigationLink {
-                        Form {
-                            StudioBrand(finish: appearance.finish)
-                            LabeledContent("Version", value: version("CFBundleShortVersionString"))
-                            LabeledContent("Build", value: version("CFBundleVersion"))
-                        }.navigationTitle("About Foil")
-                    } label: { Label("About Foil", systemImage: "info.circle") }
-                }
-                .listRowBackground(Color(uiColor: FoilTheme.side))
-                .listRowSeparatorTint(Color(uiColor: FoilTheme.rule))
+                AppSettingsSection(microphone: $microphone, tools: tools)
             }
             .tint(Color(uiColor: FoilTheme.inkColor))
             .scrollContentBackground(.hidden)
@@ -101,6 +84,35 @@ struct StudioSettings<History: View>: View {
         } label: {
             Label("My Mac", systemImage: "laptopcomputer")
         }
+    }
+}
+
+struct AppSettingsSection: View {
+    @Environment(FoilAppearance.self) private var appearance
+    @Binding var microphone: FoilMicrophoneSetupState
+    let tools: () -> Void
+
+    var body: some View {
+        Section("App") {
+            if FoilTheme.canChoose { ThemePicker() }
+            NavigationLink {
+                Form { FoilAccessView(microphone: $microphone, showSettings: true) }
+                    .foilForm()
+                    .navigationTitle("Permissions")
+            } label: { Label("Permissions", systemImage: "hand.raised") }
+            NavigationLink { DictationTrailView() } label: { Label("Dictation activity", systemImage: "list.bullet") }
+            Button("Setup & tools", systemImage: "slider.horizontal.3", action: tools)
+            NavigationLink { PrivacyPolicyView() } label: { Label("Privacy policy", systemImage: "lock") }
+            NavigationLink {
+                Form {
+                    StudioBrand(finish: appearance.finish)
+                    LabeledContent("Version", value: version("CFBundleShortVersionString"))
+                    LabeledContent("Build", value: version("CFBundleVersion"))
+                }.foilForm().navigationTitle("About Foil")
+            } label: { Label("About Foil", systemImage: "info.circle") }
+        }
+        .listRowBackground(Color(uiColor: FoilTheme.side))
+        .listRowSeparatorTint(Color(uiColor: FoilTheme.rule))
     }
 
     private func version(_ key: String) -> String {

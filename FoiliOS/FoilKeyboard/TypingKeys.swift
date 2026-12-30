@@ -16,6 +16,7 @@ final class TypingKeys: UIStackView {
     var switchMode: (() -> Void)?
     private let message = UILabel()
     private let mode = UIButton(type: .system)
+    private weak var space: UIButton?
     private let rows = UIStackView()
 
     init() {
@@ -99,7 +100,9 @@ final class TypingKeys: UIStackView {
             self?.shifted = false
             self?.reload()
         })
-        bottom.addArrangedSubview(key("Space") { [weak self] in self?.insert?(" ") })
+        let space = key("Space") { [weak self] in self?.insert?(" ") }
+        self.space = space
+        bottom.addArrangedSubview(space)
         bottom.addArrangedSubview(key("Return") { [weak self] in self?.insert?("\n") })
         bottom.addArrangedSubview(mode)
         if let colors { apply(colors) }
@@ -111,7 +114,11 @@ final class TypingKeys: UIStackView {
         for case let row as UIStackView in rows.arrangedSubviews {
             for case let button as UIButton in row.arrangedSubviews {
                 button.layer.cornerRadius = 6
-                palette.styleKey(button)
+                if button === space || button === mode {
+                    palette.styleAction(button)
+                } else {
+                    palette.styleKey(button)
+                }
             }
         }
     }

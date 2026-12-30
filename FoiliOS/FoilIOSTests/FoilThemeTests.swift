@@ -39,7 +39,7 @@ final class FoilThemeTests: XCTestCase {
         }
     }
 
-    func testContrastInBothAppearancesAndAcrossAluminumStops() {
+    func testContrastAcrossAllFinishesInBothAppearances() {
         for style in [UIUserInterfaceStyle.light, .dark] {
             let traits = UITraitCollection(userInterfaceStyle: style)
             let paper = FoilTheme.paper.resolvedColor(with: traits)
@@ -52,15 +52,25 @@ final class FoilThemeTests: XCTestCase {
             for stop in FoilTheme.brushedStops(dark: style == .dark) {
                 checkContrast(FoilTheme.color(0x0C0D10), stop)
             }
-            for finish in [FoilTheme.ink, .brushed] {
+            for stop in FoilTheme.foldedStops(dark: style == .dark) {
+                checkContrast(ink, stop)
+            }
+            for stop in FoilTheme.chromeStops(dark: style == .dark) {
+                checkContrast(.white, stop)
+            }
+            for stop in FoilTheme.chromeButtonStops(dark: style == .dark) {
+                checkContrast(FoilTheme.color(0x060607), stop)
+            }
+            for finish in FoilTheme.allCases {
                 let track = finish.switchTrack.resolvedColor(with: traits)
                 checkContrast(.white, track, minimum: 3)
                 checkContrast(track, FoilTheme.side.resolvedColor(with: traits), minimum: 3)
+                let palette = KeyboardPalette(theme: finish, traits: traits)
+                checkContrast(palette.keyText.resolvedColor(with: traits), palette.key.resolvedColor(with: traits))
+                checkContrast(.white, palette.stop)
+                checkContrast(palette.micIcon.resolvedColor(with: traits), palette.micFill.resolvedColor(with: traits))
+                checkContrast(palette.detail.resolvedColor(with: traits), palette.face.resolvedColor(with: traits))
             }
-            let brushed = KeyboardPalette(theme: .brushed, traits: traits)
-            checkContrast(brushed.keyText, brushed.key)
-            checkContrast(.white, brushed.stop)
-            checkContrast(brushed.micIcon, brushed.micFill)
         }
     }
 

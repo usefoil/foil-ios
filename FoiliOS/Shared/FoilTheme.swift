@@ -54,6 +54,24 @@ enum FoilTheme: String, CaseIterable, Sendable {
         return values.map(color)
     }
 
+    static func foldedStops(dark: Bool) -> [UIColor] {
+        let values = dark
+            ? [0x131417, 0x3F4045, 0x292A2D, 0x101114, 0x38393D, 0x222327, 0x414247, 0x17181B]
+            : [0xFBFBFC, 0xBFC0C5, 0xEEEFF2, 0xFFFFFF, 0xC7C8CD, 0xE7E8EC, 0xCCCDD1, 0xFDFDFE]
+        return values.map(color)
+    }
+
+    static func chromeStops(dark: Bool) -> [UIColor] {
+        (dark ? [0x212125, 0x0C0C0F, 0x040405] : [0x2B2B30, 0x101013, 0x060607]).map(color)
+    }
+
+    static func chromeButtonStops(dark: Bool) -> [UIColor] {
+        let values = dark
+            ? [0xB4B5BA, 0xF0F0F3, 0xA0A1A6, 0xE2E3E6, 0xAEB0B4]
+            : [0xC7C7CB, 0xFFFFFF, 0xA7A8AC, 0xF4F4F6, 0xBFC0C4]
+        return values.map(color)
+    }
+
     static func color(_ value: Int) -> UIColor {
         UIColor(red: CGFloat(value >> 16) / 255, green: CGFloat(value >> 8 & 255) / 255,
                 blue: CGFloat(value & 255) / 255, alpha: 1)

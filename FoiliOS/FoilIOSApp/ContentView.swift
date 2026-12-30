@@ -64,6 +64,8 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showingTools, onDismiss: refresh) { tools }
         .environment(appearance)
+        .environment(\.foilFinish, appearance.finish)
+        .tint(Color(uiColor: FoilTheme.inkColor))
         .onChange(of: selectedRouteID, initial: true) { _, route in
             showingSession = false
             transcription.useMac = route == FoilDictationLoopPresenter.macRouteID

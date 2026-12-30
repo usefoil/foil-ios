@@ -15,11 +15,14 @@ private struct SessionLink: View {
                 .font(.system(size: 32, weight: .medium))
                 .foregroundStyle(Color(uiColor: colors.micIcon))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color(uiColor: colors.micFill), in: Circle())
-                .overlay {
-                    if colors.metal && !colors.flat {
-                        Circle().strokeBorder(Color(uiColor: FoilTheme.color(0xE3E4E6)), lineWidth: 4)
-                        Circle().strokeBorder(Color(uiColor: FoilTheme.color(0x66676E)), lineWidth: 1)
+                .background {
+                    if let face = colors.micBackground(diameter: 86, recording: false, enabled: true) {
+                        Image(uiImage: face).resizable()
+                    } else {
+                        Circle().fill(Color(uiColor: colors.micFill))
+                        if colors.flat && colors.theme == .folded {
+                            Circle().strokeBorder(Color(uiColor: colors.foldedRim), lineWidth: 2)
+                        }
                     }
                 }
         }
@@ -140,7 +143,7 @@ extension KeyboardViewController {
         actions.spacing = 16
         let keys = thumb.keys
         keys.spacing = 6
-        let space = UIButton(type: .system)
+        let space = thumb.space
         space.setTitle("space", for: .normal)
         let enter = UIButton(type: .system)
         enter.setImage(UIImage(systemName: "return"), for: .normal)

@@ -16,8 +16,9 @@ final class ThumbControls {
     let copy = UIButton(type: .system)
     let elapsed = UILabel()
     let keys = UIStackView()
+    let space = UIButton(type: .system)
     let shortcuts = UIStackView()
-    let panel = UIView()
+    let panel = KeyboardPanel()
     var placement: [NSLayoutConstraint] = []
     var left = false
     var notice: (text: String, expires: Date)?
@@ -101,8 +102,6 @@ extension KeyboardViewController {
         thumb.copy.addAction(UIAction { [weak self] _ in self?.copyResult(0) }, for: .touchUpInside)
         thumb.elapsed.font = .monospacedDigitSystemFont(ofSize: 15, weight: .medium)
         thumb.elapsed.accessibilityIdentifier = "foil-keyboard-elapsed"
-        thumb.panel.backgroundColor = FoilTheme.side
-        thumb.panel.tintColor = FoilTheme.inkColor
         thumb.panel.isHidden = true
         thumb.panel.accessibilityViewIsModal = true
     }
@@ -145,12 +144,15 @@ extension KeyboardViewController {
         stack.axis = .vertical
         stack.spacing = 4
         let heading = UILabel()
+        panel.heading = heading
+        panel.content = stack
         heading.text = recents ? "Recents" : "Keyboard options"
         heading.textAlignment = .center
         heading.font = .systemFont(ofSize: 17, weight: .semibold)
         let back = UIButton(type: .system)
         back.setImage(UIImage(systemName: "chevron.backward"), for: .normal)
         back.accessibilityLabel = "Back to microphone"
+        back.accessibilityIdentifier = "foil-panel-back"
         back.addAction(UIAction { [weak self] _ in self?.thumb.closePanel(); self?.refresh() }, for: .touchUpInside)
         let spacer = UIView()
         let header = UIStackView(arrangedSubviews: [back, heading, spacer])
@@ -194,11 +196,11 @@ extension KeyboardViewController {
             var items = thumb.balanced ? [] : [flip]
             if !fallback.isHidden { items.append(fallback) }
             for button in items {
-                button.backgroundColor = FoilTheme.paper
                 button.layer.cornerRadius = 12
                 stack.addArrangedSubview(button)
             }
         }
+        panel.apply(palette)
         panel.isHidden = false
         refresh()
         UIAccessibility.post(notification: .screenChanged, argument: back)
@@ -207,7 +209,6 @@ extension KeyboardViewController {
     private func addRecents(to stack: UIStackView) {
         let note = UILabel()
         note.font = .systemFont(ofSize: 13)
-        note.textColor = .secondaryLabel
         note.textAlignment = .center
         note.numberOfLines = 0
         note.text = thumb.results.isEmpty ? "No dictations yet" : "Cleared when you leave Foil Keyboard."
@@ -237,7 +238,6 @@ extension KeyboardViewController {
             row.isLayoutMarginsRelativeArrangement = true
             row.directionalLayoutMargins = .init(top: 3, leading: 12, bottom: 3, trailing: 4)
             row.spacing = 8
-            row.backgroundColor = FoilTheme.paper
             row.layer.cornerRadius = 12
             stack.addArrangedSubview(row)
             row.heightAnchor.constraint(greaterThanOrEqualToConstant: 56).isActive = true

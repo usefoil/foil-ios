@@ -30,6 +30,7 @@ struct DictationTrailView: View {
                 }
             }
         }
+        .foilForm()
         .navigationTitle("Dictation activity")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { entries = trail.entries }

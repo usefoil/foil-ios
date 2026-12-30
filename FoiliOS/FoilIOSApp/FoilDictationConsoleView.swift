@@ -48,7 +48,7 @@ struct FoilDictationConsoleView: View {
                     Label(primaryAction.title, systemImage: primaryAction.systemImage)
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .studioProminent()
                 .controlSize(.large)
                 .buttonBorderShape(.roundedRectangle(radius: 8))
                 .accessibilityIdentifier(primaryAction.accessibilityIdentifier)
@@ -102,7 +102,7 @@ struct FoilDictationConsoleView: View {
         } label: {
             Label("Record", systemImage: "record.circle")
         }
-        .buttonStyle(.borderedProminent)
+        .studioProminent()
         .disabled(isRecording)
         .accessibilityIdentifier("start-recording-button")
 

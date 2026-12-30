@@ -19,6 +19,7 @@ struct ThemePicker: View {
     @State private var showing = false
     @FocusState private var rowFocused: Bool
     @AccessibilityFocusState private var rowAnnounced: Bool
+    @AccessibilityFocusState private var announcedOption: FoilTheme?
 
     var body: some View {
         Button {
@@ -49,13 +50,24 @@ struct ThemePicker: View {
         .accessibilityHint("Choose the finish for Foil and Foil Keyboard.")
         .accessibilityIdentifier("foil-theme")
         .popover(isPresented: $showing, attachmentAnchor: .point(.top), arrowEdge: .bottom) {
-            options
-                .presentationCompactAdaptation(.popover)
-                .presentationBackground(Color(uiColor: FoilTheme.paper))
-                .onDisappear {
-                    rowFocused = true
-                    rowAnnounced = true
+            VStack(spacing: 0) {
+                if textSize.isAccessibilitySize {
+                    HStack {
+                        Text("Theme").font(.headline).accessibilityAddTraits(.isHeader)
+                        Spacer()
+                        Button("Cancel") { showing = false }
+                    }.padding()
                 }
+                options
+            }
+            .onAppear { announcedOption = appearance.finish }
+            .presentationCompactAdaptation(textSize.isAccessibilitySize ? .sheet : .popover)
+            .presentationBackground(Color(uiColor: FoilTheme.paper))
+            .onDisappear {
+                announcedOption = nil
+                rowFocused = true
+                rowAnnounced = true
+            }
         }
     }
 
@@ -70,6 +82,8 @@ struct ThemePicker: View {
         HStack(spacing: 7) {
             ThemePreview(finish: appearance.finish, chip: true)
             Text(appearance.finish.title)
+                .fixedSize(horizontal: false, vertical: true)
+                .multilineTextAlignment(.leading)
             Image(systemName: "chevron.up.chevron.down")
                 .font(.footnote.weight(.medium))
         }.foregroundStyle(Color(uiColor: FoilTheme.secondary))
@@ -84,8 +98,8 @@ struct ThemePicker: View {
             }.padding(6)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .frame(idealWidth: textSize.isAccessibilitySize ? 340 : 298)
-        .fixedSize(horizontal: true, vertical: true)
+        .frame(idealWidth: 288)
+        .fixedSize(horizontal: !textSize.isAccessibilitySize, vertical: !textSize.isAccessibilitySize)
     }
 
     private func option(_ finish: FoilTheme) -> some View {
@@ -95,11 +109,14 @@ struct ThemePicker: View {
             showing = false
         } label: {
             HStack(spacing: 12) {
-                ThemePreview(finish: finish)
-                Text(finish.title)
-                    .font(.body.weight(selected ? .semibold : .regular))
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
+                if !textSize.isAccessibilitySize { ThemePreview(finish: finish) }
+                VStack(alignment: .leading, spacing: 4) {
+                    if textSize.isAccessibilitySize { ThemePreview(finish: finish) }
+                    Text(finish.title)
+                        .font(.body.weight(selected ? .semibold : .regular))
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Spacer(minLength: 0)
                 if selected {
                     Image(systemName: "checkmark").font(.body.bold())
@@ -113,6 +130,7 @@ struct ThemePicker: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityFocused($announcedOption, equals: finish)
         .accessibilityLabel(finish.title)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("foil-theme-\(finish.rawValue)")
