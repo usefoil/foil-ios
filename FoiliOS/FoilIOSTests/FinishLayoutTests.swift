@@ -30,7 +30,7 @@ final class FinishLayoutTests: XCTestCase {
                 .environment(appearance)
                 .environment(\.foilFinish, theme)
                 .environment(\.dynamicTypeSize, size)
-                .tint(Color(uiColor: FoilTheme.inkColor))
+                .tint(theme.accent)
                 let label = size.isAccessibilitySize ? "large" : "standard"
                 try await withHost(view) { host in
                     try await self.capture(host, width: 320, name: "narrow-\(theme.rawValue)-\(label)")
@@ -38,7 +38,7 @@ final class FinishLayoutTests: XCTestCase {
             }
             let sheet = TranscriptSheet(entry: entry, pending: false, copy: {}, keep: {}, delete: {})
                 .environment(\.foilFinish, theme)
-                .tint(Color(uiColor: FoilTheme.inkColor))
+                .tint(theme.accent)
             try await withHost(sheet) { host in
                 try await self.capture(host, width: 375, name: "sheet-\(theme.rawValue)")
             }

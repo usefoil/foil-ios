@@ -1,14 +1,39 @@
+import SwiftUI
 import XCTest
 @testable import FoilIOS
 
 @MainActor
 final class FoilThemeTests: XCTestCase {
+    func testSystemUsesNativeSurfacesAndLetsIOSStyleSwitches() {
+        let finish = FoilTheme.system
+        XCTAssertNil(finish.switchTint)
+        let surfaces: [(Color, UIColor)] = [
+            (finish.canvas, .systemBackground), (finish.grouped, .systemGroupedBackground),
+            (finish.row, .secondarySystemGroupedBackground), (finish.separator, .separator),
+            (finish.headerText, .label), (finish.accent, .systemBlue)
+        ]
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            var environment = EnvironmentValues()
+            environment.colorScheme = style == .dark ? .dark : .light
+            for (actual, expected) in surfaces {
+                XCTAssertEqual(actual.resolve(in: environment), Color(uiColor: expected).resolve(in: environment))
+            }
+            for contrast in [UIAccessibilityContrast.normal, .high] {
+                let traits = UITraitCollection {
+                    $0.userInterfaceStyle = style
+                    $0.accessibilityContrast = contrast
+                }
+                checkContrast(.white, FoilTheme.systemAction.resolvedColor(with: traits))
+            }
+        }
+    }
+
     func testStableIDsAndFallbacks() throws {
         let name = "tests.foil.theme.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
-        XCTAssertEqual(FoilTheme.allCases.map(\.rawValue), ["ink", "brushed", "folded", "chrome"])
-        XCTAssertEqual(FoilTheme.allCases.map(\.title), ["Ink", "Brushed Aluminum", "Folded Foil", "Black Chrome"])
+        XCTAssertEqual(FoilTheme.allCases.map(\.rawValue), ["ink", "brushed", "folded", "chrome", "system"])
+        XCTAssertEqual(FoilTheme.allCases.map(\.title), ["Ink", "Brushed Aluminum", "Folded Foil", "Black Chrome", "System"])
         XCTAssertEqual(FoilTheme.read(from: nil, phone: true), .ink)
         XCTAssertEqual(FoilTheme.read(from: defaults, phone: true), .ink)
         for invalid: Any in ["studio", "unknown", "", 1, ["brushed"]] {
@@ -62,14 +87,45 @@ final class FoilThemeTests: XCTestCase {
                 checkContrast(FoilTheme.color(0x060607), stop)
             }
             for finish in FoilTheme.allCases {
-                let track = finish.switchTrack.resolvedColor(with: traits)
-                checkContrast(.white, track, minimum: 3)
-                checkContrast(track, FoilTheme.side.resolvedColor(with: traits), minimum: 3)
+                if let track = finish.switchTrack?.resolvedColor(with: traits) {
+                    checkContrast(.white, track, minimum: 3)
+                    checkContrast(track, FoilTheme.side.resolvedColor(with: traits), minimum: 3)
+                } else {
+                    XCTAssertEqual(finish, .system)
+                }
                 let palette = KeyboardPalette(theme: finish, traits: traits)
                 checkContrast(palette.keyText.resolvedColor(with: traits), palette.key.resolvedColor(with: traits))
                 checkContrast(.white, palette.stop)
                 checkContrast(palette.micIcon.resolvedColor(with: traits), palette.micFill.resolvedColor(with: traits))
                 checkContrast(palette.detail.resolvedColor(with: traits), palette.face.resolvedColor(with: traits))
+            }
+        }
+    }
+
+    func testKeyboardTextAgainstMetalAndKeyFills() throws {
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let traits = UITraitCollection(userInterfaceStyle: style)
+            let dark = style == .dark
+            let key = UIButton.keyboardTextKey()
+            for finish in FoilTheme.allCases {
+                let palette = KeyboardPalette(theme: finish, traits: traits)
+                let faceStops: [UIColor] = switch finish {
+                case .ink, .system: [palette.face]
+                case .brushed: FoilTheme.brushedStops(dark: dark)
+                case .folded: FoilTheme.foldedStops(dark: dark)
+                case .chrome: FoilTheme.chromeStops(dark: dark)
+                }
+                for stop in faceStops {
+                    checkContrast(palette.mutedShortcut, stop.resolvedColor(with: traits))
+                }
+                palette.styleKey(key)
+                let keyFill = palette.key.resolvedColor(with: traits)
+                checkContrast(try XCTUnwrap(key.titleColor(for: .highlighted)), keyFill)
+                palette.styleAction(key)
+                let fills = finish == .chrome || finish == .folded ? FoilTheme.chromeButtonStops(dark: dark) : [keyFill]
+                for fill in fills {
+                    checkContrast(try XCTUnwrap(key.titleColor(for: .highlighted)), fill)
+                }
             }
         }
     }

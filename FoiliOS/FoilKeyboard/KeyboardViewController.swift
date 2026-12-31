@@ -14,7 +14,7 @@ class KeyboardViewController: UIInputViewController {
     let detail = UILabel()
     let mic = UIButton(type: .system)
     let meter = KeyboardLevelMeter()
-    let insert = UIButton(type: .system)
+    let insert = UIButton.keyboardTextKey()
     let clear = UIButton(type: .custom)
     let globe = UIButton(type: .system)
     let delete = UIButton(type: .system)
@@ -30,10 +30,10 @@ class KeyboardViewController: UIInputViewController {
     private var lastAccess: Bool?
     private var localError: String?
     private var sessionRequest: KeyboardMicChannel.SessionRequest?
-    let fallback = UIButton(type: .system)
+    let fallback = UIButton.keyboardTextKey()
     let typingKeys = TypingKeys()
     let dictationView = UIView()
-    let typeButton = UIButton(type: .system)
+    let typeButton = UIButton.keyboardTextKey()
     var prefersTyping = false
     var directMessage: String?
     #if KEYBOARD_TESTS

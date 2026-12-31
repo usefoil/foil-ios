@@ -10,7 +10,7 @@ final class FoilAppearance {
         finish = FoilTheme.current()
     }
 
-    var switchTint: Color { Color(uiColor: finish.switchTrack) }
+    var switchTint: Color? { finish.switchTint }
 }
 
 struct ThemePicker: View {
@@ -62,7 +62,7 @@ struct ThemePicker: View {
             }
             .onAppear { announcedOption = appearance.finish }
             .presentationCompactAdaptation(textSize.isAccessibilitySize ? .sheet : .popover)
-            .presentationBackground(Color(uiColor: FoilTheme.paper))
+            .presentationBackground(appearance.finish.canvas)
             .onDisappear {
                 announcedOption = nil
                 rowFocused = true
@@ -86,7 +86,7 @@ struct ThemePicker: View {
                 .multilineTextAlignment(.leading)
             Image(systemName: "chevron.up.chevron.down")
                 .font(.footnote.weight(.medium))
-        }.foregroundStyle(Color(uiColor: FoilTheme.secondary))
+        }.foregroundStyle(Color(uiColor: appearance.finish == .system ? .secondaryLabel : FoilTheme.secondary))
     }
 
     private var options: some View {
@@ -104,6 +104,7 @@ struct ThemePicker: View {
 
     private func option(_ finish: FoilTheme) -> some View {
         let selected = appearance.finish == finish
+        let selection = appearance.finish == .system ? Color(uiColor: .secondarySystemBackground) : appearance.finish.row
         return Button {
             appearance.select(finish)
             showing = false
@@ -120,13 +121,14 @@ struct ThemePicker: View {
                 Spacer(minLength: 0)
                 if selected {
                     Image(systemName: "checkmark").font(.body.bold())
+                        .foregroundStyle(appearance.finish.accent)
                 }
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, minHeight: 52)
-            .foregroundStyle(Color(uiColor: FoilTheme.inkColor))
-            .background(selected ? Color(uiColor: FoilTheme.side) : .clear, in: .rect(cornerRadius: 12))
+            .foregroundStyle(appearance.finish == .system ? Color.primary : Color(uiColor: FoilTheme.inkColor))
+            .background(selected ? selection : .clear, in: .rect(cornerRadius: 12))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

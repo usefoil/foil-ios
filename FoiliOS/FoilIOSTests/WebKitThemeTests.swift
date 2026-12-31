@@ -221,6 +221,9 @@ final class WebKitThemeTests: XCTestCase {
             fill = 0xefeff1
             glyph = 0x060607
             if !sample.high { try assertPixel(image, x: 0.03, rgb: 0x09090a, name: name) }
+        case .system:
+            fill = sample.high ? 0x004faf : (sample.mode == .dark ? 0x006cdf : 0x0066d8)
+            glyph = 0xffffff
         }
         if sample.recording {
             try assertPixel(image, x: 0.25, rgb: 0xbf1d28, name: name)

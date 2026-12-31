@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct PrivacyPolicyView: View {
+    @Environment(\.foilFinish) private var finish
     static let policy = Bundle.main.url(forResource: "PrivacyPolicy", withExtension: "txt")
         .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
 
@@ -23,7 +24,7 @@ struct PrivacyPolicyView: View {
             .textSelection(.enabled)
             .padding()
         }
-        .background(Color(uiColor: FoilTheme.paper))
+        .background(finish.canvas)
         .navigationTitle("Privacy policy")
         .navigationBarTitleDisplayMode(.inline)
     }

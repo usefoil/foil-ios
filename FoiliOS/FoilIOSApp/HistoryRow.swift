@@ -32,6 +32,6 @@ struct HistoryRow: View {
                 }.buttonStyle(.borderless).accessibilityLabel(copied ? "Copied" : "Copy text")
             }
         }.padding(.vertical, 5)
-            .listRowBackground(Color(uiColor: selected ? Studio.mist : Studio.surface))
+            .listRowBackground(selected ? Color(uiColor: Studio.mist) : finish.row)
     }
 }

@@ -57,6 +57,8 @@ struct ThemePreview: View {
 
     @ViewBuilder private var face: some View {
         switch finish {
+        case .system:
+            Color(uiColor: chip ? .systemBlue : .secondarySystemGroupedBackground)
         case .ink:
             if chip {
                 LinearGradient(stops: [.init(color: .white, location: 0.49), .init(color: .black, location: 0.51)],
@@ -105,6 +107,7 @@ struct ThemePreview: View {
 
     private var dial: AnyShapeStyle {
         switch finish {
+        case .system: AnyShapeStyle(Color(uiColor: FoilTheme.systemAction))
         case .ink: AnyShapeStyle(Color(uiColor: FoilTheme.inkColor))
         case .brushed where contrast == .standard:
             AnyShapeStyle(LinearGradient(colors: [Color(white: 0.16), Color(white: 0.03)],

@@ -16,7 +16,7 @@ final class ThumbControls {
     let copy = UIButton(type: .system)
     let elapsed = UILabel()
     let keys = UIStackView()
-    let space = UIButton(type: .system)
+    let space = UIButton.keyboardTextKey()
     let shortcuts = UIStackView()
     let panel = KeyboardPanel()
     var placement: [NSLayoutConstraint] = []
@@ -182,7 +182,7 @@ extension KeyboardViewController {
             addRecents(to: stack)
         } else {
             stack.addArrangedSubview(layoutSelector())
-            let flip = UIButton(type: .system)
+            let flip = UIButton.keyboardTextKey()
             flip.setTitle(thumb.left ? "Use right hand" : "Use left hand", for: .normal)
             flip.accessibilityIdentifier = "foil-keyboard-flip"
             flip.addAction(UIAction { [weak self] _ in
@@ -219,7 +219,7 @@ extension KeyboardViewController {
             excerpt.numberOfLines = 2
             excerpt.font = .preferredFont(forTextStyle: .subheadline)
             excerpt.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-            let add = UIButton(type: .system)
+            let add = UIButton.keyboardTextKey()
             add.setTitle("Insert", for: .normal)
             add.accessibilityIdentifier = "foil-recent-insert-\(index)"
             add.addAction(UIAction { [weak self] _ in
@@ -265,14 +265,8 @@ extension KeyboardViewController {
             var config = UIButton.Configuration.plain()
             config.title = title
             config.image = UIImage(systemName: symbol)
-            config.preferredSymbolConfigurationForImage = .init(pointSize: balanced ? 21 : 18)
             config.imagePlacement = balanced ? .top : .leading
             config.imagePadding = balanced ? 15 : 10
-            config.titleTextAttributesTransformer = .init { input in
-                var output = input
-                output.font = .systemFont(ofSize: balanced ? 13 : 15, weight: .medium)
-                return output
-            }
             if balanced {
                 config.contentInsets = .init(top: 10, leading: 0, bottom: 4, trailing: 0)
                 config.background.cornerRadius = 0

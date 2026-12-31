@@ -3,6 +3,7 @@ import SwiftUI
 import VisionKit
 
 struct MacPairingView: View {
+    @Environment(\.foilFinish) private var finish
     @ObservedObject var transcription: TranscriptionController
     @State private var name = Studio.deviceName
     @State private var code = ""
@@ -114,7 +115,7 @@ struct MacPairingView: View {
                     .accessibilityLabel("Name shown on Mac")
             }
             .padding(12)
-            .background(Color(uiColor: Studio.surface), in: .rect(cornerRadius: 14))
+            .background(finish.row, in: .rect(cornerRadius: 14))
             if !validName { Text("Enter a name with 1–40 characters.") }
             Button(action: startScan) {
                 Label("Scan QR code", systemImage: "qrcode.viewfinder").frame(maxWidth: .infinity)

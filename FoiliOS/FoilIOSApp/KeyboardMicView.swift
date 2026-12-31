@@ -56,7 +56,7 @@ struct KeyboardMicView: View {
                         if active { Circle().fill(Color(uiColor: FoilTheme.color(0xBD2633))) }
                         else { FinishSurface(finish: finish, action: true).clipShape(Circle()) }
                     }
-                    .overlay { Circle().strokeBorder(Color(uiColor: FoilTheme.inkColor)) }
+                    .overlay { if finish != .system { Circle().strokeBorder(Color(uiColor: FoilTheme.inkColor)) } }
                     .background { FinishSurface(finish: finish).clipShape(Circle()).padding(-12) }
                     .padding(12)
             }
@@ -79,7 +79,7 @@ struct KeyboardMicView: View {
                 DictationPausePicker()
                 if provider != nil && !onMac {
                     Toggle("Transcribe with Groq", isOn: $useGroq)
-                        .tint(Color(uiColor: finish.switchTrack))
+                        .tint(finish.switchTint)
                         .padding().background(.thinMaterial, in: .rect(cornerRadius: 18))
                 }
             }

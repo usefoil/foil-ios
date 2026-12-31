@@ -5,8 +5,16 @@ extension EnvironmentValues {
 }
 
 extension FoilTheme {
+    var accent: Color { Color(uiColor: self == .system ? .systemBlue : Self.inkColor) }
+    var canvas: Color { Color(uiColor: self == .system ? .systemBackground : Self.paper) }
+    var grouped: Color { Color(uiColor: self == .system ? .systemGroupedBackground : Self.paper) }
+    var row: Color { Color(uiColor: self == .system ? .secondarySystemGroupedBackground : Self.side) }
+    var separator: Color { Color(uiColor: self == .system ? .separator : Self.rule) }
+    var switchTint: Color? { switchTrack.map { Color(uiColor: $0) } }
+
     var headerText: Color {
         switch self {
+        case .system: Color(uiColor: .label)
         case .brushed: .black
         case .chrome: .white
         case .ink, .folded: Color(uiColor: Self.inkColor)
@@ -15,7 +23,7 @@ extension FoilTheme {
 
     var actionText: Color {
         switch self {
-        case .brushed: .white
+        case .system, .brushed: .white
         case .chrome, .folded: .black
         case .ink: Color(uiColor: Self.paper)
         }
@@ -32,6 +40,8 @@ struct FinishSurface: View {
     var body: some View {
         let dark = scheme == .dark
         switch finish {
+        case .system:
+            if action { Color(uiColor: FoilTheme.systemAction) } else { finish.row }
         case .ink:
             Color(uiColor: action ? FoilTheme.inkColor : FoilTheme.paper)
         case .brushed where action:
@@ -106,13 +116,35 @@ struct FinishAction: ButtonStyle {
     }
 }
 
+private struct FoilForm: ViewModifier {
+    @Environment(\.foilFinish) private var finish
+
+    func body(content: Content) -> some View {
+        content.scrollContentBackground(.hidden).background(finish.grouped)
+    }
+}
+
+private struct ProminentAction: ViewModifier {
+    @Environment(\.foilFinish) private var finish
+
+    func body(content: Content) -> some View {
+        if finish == .system {
+            content.buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .tint(Color(uiColor: FoilTheme.systemAction))
+        } else {
+            content.buttonStyle(FinishAction())
+        }
+    }
+}
+
 extension View {
     func foilForm() -> some View {
-        scrollContentBackground(.hidden).background(Color(uiColor: FoilTheme.paper))
+        modifier(FoilForm())
     }
 
     func studioProminent() -> some View {
-        buttonStyle(FinishAction())
+        modifier(ProminentAction())
     }
 
     func finishHeader(_ finish: FoilTheme, radius: CGFloat = 20) -> some View {
@@ -120,8 +152,10 @@ extension View {
         return foregroundStyle(finish.headerText)
             .background { FinishSurface(finish: finish).clipShape(shape) }
             .overlay {
-                shape.strokeBorder(Color(uiColor: finish == .ink ? FoilTheme.inkColor : FoilTheme.edge))
-                    .allowsHitTesting(false)
+                if finish != .system {
+                    shape.strokeBorder(Color(uiColor: finish == .ink ? FoilTheme.inkColor : FoilTheme.edge))
+                        .allowsHitTesting(false)
+                }
             }
     }
 }

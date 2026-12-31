@@ -47,7 +47,7 @@ struct HistoryTabs: View {
         contents.entries.filter { query.isEmpty || $0.text.localizedCaseInsensitiveContains(query) }
     }
     @Environment(FoilAppearance.self) private var appearance
-    private let accent = Color(uiColor: FoilTheme.inkColor)
+    private var accent: Color { appearance.finish.accent }
     private var store: DictationHistory { provider.history }
 
     var body: some View {
@@ -186,7 +186,7 @@ struct HistoryTabs: View {
         .listStyle(.insetGrouped)
         .listSectionSpacing(18)
         .scrollContentBackground(.hidden)
-        .background(Color(uiColor: Studio.paper))
+        .background(appearance.finish.grouped)
     }
 
     @ViewBuilder private var emptyHistory: some View {

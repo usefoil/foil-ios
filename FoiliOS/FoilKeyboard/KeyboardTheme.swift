@@ -3,6 +3,16 @@ import UIKit
 @testable import FoilIOS
 #endif
 
+extension UIButton {
+    // A system button dims its title even when it has an explicit highlighted
+    // color. Use our own pressed colors while keeping the standard label size.
+    static func keyboardTextKey() -> UIButton {
+        let button = UIButton(type: .custom)
+        button.titleLabel?.font = .systemFont(ofSize: 15)
+        return button
+    }
+}
+
 @MainActor
 struct KeyboardPalette {
     let theme: FoilTheme
@@ -10,6 +20,7 @@ struct KeyboardPalette {
 
     var flat: Bool { traits.accessibilityContrast == .high }
     var dark: Bool { traits.userInterfaceStyle == .dark }
+    var hasMetal: Bool { theme != .ink && theme != .system }
 
     var face: UIColor {
         switch theme {
@@ -17,6 +28,7 @@ struct KeyboardPalette {
         case .brushed: FoilTheme.color(0xD7D8DB)
         case .folded: FoilTheme.color(dark ? 0x202125 : 0xE7E7EA)
         case .chrome: FoilTheme.color(0x101013)
+        case .system: .systemBackground
         }
     }
 
@@ -25,6 +37,7 @@ struct KeyboardPalette {
         case .ink, .folded: FoilTheme.inkColor
         case .brushed: FoilTheme.color(0x0C0D10)
         case .chrome: .white
+        case .system: .label
         }
     }
 
@@ -32,7 +45,7 @@ struct KeyboardPalette {
         if flat { return text }
         switch theme {
         case .ink: return FoilTheme.secondary
-        case .brushed, .folded: return text
+        case .brushed, .folded, .system: return text
         case .chrome: return FoilTheme.color(0xD6D6DB)
         }
     }
@@ -43,6 +56,7 @@ struct KeyboardPalette {
         case .brushed: FoilTheme.color(0x19191B)
         case .folded: FoilTheme.color(dark ? 0x16171A : 0xFBFBFD)
         case .chrome: FoilTheme.color(0x262629)
+        case .system: dark && !flat ? .systemGray3 : .tertiarySystemBackground
         }
     }
 
@@ -57,19 +71,32 @@ struct KeyboardPalette {
         theme == .brushed ? UIColor.white.withAlphaComponent(flat ? 1 : 0.45) : key
     }
 
+    // UIKit's disabled tint follows the system appearance, but the metal can
+    // stay light in dark mode (Brushed) or dark in light mode (Chrome).
+    var mutedShortcut: UIColor {
+        if flat { return text }
+        switch theme {
+        case .ink, .system: return FoilTheme.color(dark ? 0xC5C5CA : 0x49494E)
+        case .brushed: return FoilTheme.color(dark ? 0x1C1D20 : 0x343539)
+        case .folded: return FoilTheme.color(dark ? 0xD2D3D7 : 0x38393D)
+        case .chrome: return FoilTheme.color(0xAAABB1)
+        }
+    }
+
     var micFill: UIColor {
         switch theme {
         case .ink: text
         case .brushed: FoilTheme.color(0x070708)
         case .folded: FoilTheme.color(flat ? 0x0B0B0E : 0x08080A)
         case .chrome: FoilTheme.color(0xEFEFF1)
+        case .system: FoilTheme.systemAction
         }
     }
 
     var micIcon: UIColor {
         switch theme {
         case .ink: FoilTheme.paper
-        case .brushed, .folded: .white
+        case .brushed, .folded, .system: .white
         case .chrome: FoilTheme.color(0x060607)
         }
     }
@@ -78,21 +105,31 @@ struct KeyboardPalette {
     var disabled: UIColor { FoilTheme.color(0x626267) }
     var foldedRim: UIColor { FoilTheme.color(dark ? 0xD1D2D7 : 0x55555A) }
 
-    func outline(_ view: UIView) {
-        view.layer.borderColor = edge.resolvedColor(with: traits).cgColor
-        view.layer.borderWidth = flat ? 1.5 : 1
+    func outline(_ view: UIView, onFace: Bool = false) {
+        // Brushed shortcuts sit on silver, while the keys sit on the system material.
+        let rim = theme == .brushed && dark && !onFace ? (flat ? UIColor.white : FoilTheme.edge) : edge
+        view.layer.borderColor = rim.resolvedColor(with: traits).cgColor
+        view.layer.borderWidth = flat ? 1.5 : (theme == .system ? 0 : 1)
+    }
+
+    func styleKeyTitle(_ button: UIButton, silver: Bool = false) {
+        let title = silver ? FoilTheme.color(0x080809) : keyText
+        let darkKey = !silver && (dark || theme == .brushed || theme == .chrome)
+        button.tintColor = title
+        button.setTitleColor(title, for: .normal)
+        button.setTitleColor(FoilTheme.color(darkKey ? 0xBABBC1 : 0x313237), for: .highlighted)
     }
 
     func styleKey(_ button: UIButton) {
         button.backgroundColor = key
-        button.tintColor = keyText
-        button.setTitleColor(keyText, for: .normal)
+        styleKeyTitle(button)
         outline(button)
     }
 }
 
 /// Keep the presentation's UI objects intact when the system appearance changes.
 final class KeyboardFace: KeyboardSurface {
+    static let height: CGFloat = 100
     let brand = UILabel()
     let mark = UIImageView(image: Studio.mark)
     private var recording = false
@@ -102,9 +139,10 @@ final class KeyboardFace: KeyboardSurface {
     func apply(_ palette: KeyboardPalette, mic: UIButton) {
         theme = palette.theme
         isUserInteractionEnabled = false
-        brand.textColor = palette.text
-        mark.tintColor = palette.text
+        brand.textColor = .label
+        mark.tintColor = .label
         styleSurface(palette)
+        isHidden = !palette.hasMetal
         styleMic(mic, palette: palette)
     }
 
@@ -126,28 +164,29 @@ final class KeyboardFace: KeyboardSurface {
     }
 }
 
-final class KeyboardPanel: KeyboardSurface {
+final class KeyboardPanel: UIView {
     weak var heading: UILabel?
     weak var content: UIStackView?
 
     func apply(_ palette: KeyboardPalette) {
         guard let content else { return }
-        styleSurface(palette)
-        tintColor = palette.text
-        heading?.textColor = palette.text
+        tintColor = .label
+        heading?.textColor = .label
         for element in content.arrangedSubviews {
             if let row = element as? UIStackView {
                 row.backgroundColor = palette.key
                 row.tintColor = palette.keyText
                 palette.outline(row)
                 for case let label as UILabel in row.arrangedSubviews { label.textColor = palette.keyText }
+                for case let button as UIButton in row.arrangedSubviews { palette.styleKeyTitle(button) }
             } else if let note = element as? UILabel {
-                note.textColor = palette.detail
+                note.textColor = .label
             } else if let picker = element as? UISegmentedControl {
-                picker.backgroundColor = palette.key
-                picker.selectedSegmentTintColor = palette.keyText
-                picker.setTitleTextAttributes([.foregroundColor: palette.keyText], for: .normal)
-                picker.setTitleTextAttributes([.foregroundColor: palette.key], for: .selected)
+                let native = palette.theme == .system
+                picker.backgroundColor = native ? nil : palette.key
+                picker.selectedSegmentTintColor = native ? nil : palette.keyText
+                picker.setTitleTextAttributes(native ? nil : [.foregroundColor: palette.keyText], for: .normal)
+                picker.setTitleTextAttributes(native ? nil : [.foregroundColor: palette.key], for: .selected)
                 palette.outline(picker)
             } else if let button = element as? UIButton {
                 palette.styleAction(button)
@@ -164,9 +203,21 @@ extension KeyboardViewController {
     var palette: KeyboardPalette { KeyboardPalette(theme: theme, traits: view.traitCollection) }
 
     func installTheme() {
-        face.frame = view.bounds
-        face.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        view.insertSubview(face, at: 0)
+        // The system keyboard material also extends above and below our input
+        // view. Let it show through, and keep metal behind the mic and shortcuts.
+        view.isOpaque = false
+        view.backgroundColor = .clear
+        face.translatesAutoresizingMaskIntoConstraints = false
+        face.layer.cornerCurve = .continuous
+        face.layer.cornerRadius = 24
+        face.clipsToBounds = true
+        dictationView.insertSubview(face, at: 0)
+        NSLayoutConstraint.activate([
+            face.leadingAnchor.constraint(equalTo: dictationView.leadingAnchor, constant: 9),
+            face.trailingAnchor.constraint(equalTo: dictationView.trailingAnchor, constant: -9),
+            face.centerYAnchor.constraint(equalTo: mic.centerYAnchor),
+            face.heightAnchor.constraint(equalToConstant: KeyboardFace.height)
+        ])
         view.registerForTraitChanges([UITraitUserInterfaceStyle.self, UITraitAccessibilityContrast.self]) {
             [weak self] (_: UIView, _: UITraitCollection) in
             guard let self else { return }
@@ -178,11 +229,9 @@ extension KeyboardViewController {
     func applyTheme(_ theme: FoilTheme) {
         let colors = KeyboardPalette(theme: theme, traits: view.traitCollection)
         face.apply(colors, mic: mic)
-        view.backgroundColor = colors.face
-        view.tintColor = colors.text
-        status.textColor = colors.text
-        detail.textColor = colors.detail
-        thumb.elapsed.textColor = colors.detail
+        view.tintColor = .label
+        status.textColor = .label
+        detail.textColor = .label
         meter.subviews.forEach { $0.backgroundColor = colors.text }
         for case let button as UIButton in thumb.keys.arrangedSubviews {
             if button === thumb.space { colors.styleAction(button) } else { colors.styleKey(button) }
@@ -191,7 +240,8 @@ extension KeyboardViewController {
         clear.backgroundColor = theme == .brushed ? .white : colors.key
         colors.outline(clear)
         let darkBackground = theme == .chrome || (theme != .brushed && colors.dark)
-        clear.setTitleColor(darkBackground ? FoilTheme.color(0xFF9094) : colors.stop, for: .normal)
+        let destructive = FoilTheme.color(theme == .system ? 0xFFB0B4 : 0xFF9094)
+        clear.setTitleColor(darkBackground ? destructive : colors.stop, for: .normal)
         clear.setTitleColor(colors.text, for: .highlighted)
         typingKeys.apply(colors)
         thumb.panel.apply(colors)
@@ -205,22 +255,40 @@ extension KeyboardViewController {
     func styleShortcuts() {
         let colors = palette
         let shortcuts = thumb.shortcuts
-        shortcuts.backgroundColor = thumb.balanced ? .clear : colors.shortcut
-        colors.outline(shortcuts)
-        if thumb.balanced { shortcuts.layer.borderWidth = 0 }
+        let balanced = thumb.balanced
+        thumb.elapsed.textColor = balanced ? .label : colors.detail
+        shortcuts.backgroundColor = balanced ? .clear : colors.shortcut
+        colors.outline(shortcuts, onFace: true)
+        if balanced { shortcuts.layer.borderWidth = 0 }
         for button in [thumb.recent, thumb.copy] {
             guard var config = button.configuration else { continue }
             config.baseForegroundColor = colors.text
-            if thumb.balanced {
+            if balanced {
                 let disc = config.background.customView ?? UIView()
                 disc.isUserInteractionEnabled = false
                 disc.backgroundColor = colors.shortcut
                 disc.layer.cornerCurve = .circular
                 disc.layer.cornerRadius = 23
-                colors.outline(disc)
+                colors.outline(disc, onFace: true)
                 config.background.customView = disc
             }
             button.configuration = config
+            button.configurationUpdateHandler = { button in
+                guard var config = button.configuration else { return }
+                let disabled = !button.isEnabled
+                let foreground = disabled || button.isHighlighted ? colors.mutedShortcut : colors.text
+                config.preferredSymbolConfigurationForImage = .init(
+                    pointSize: balanced ? 21 : 18, weight: disabled && !colors.flat ? .light : .regular
+                )
+                config.titleTextAttributesTransformer = .init { input in
+                    var output = input
+                    output.font = .systemFont(ofSize: balanced ? 13 : 15, weight: disabled ? .regular : .medium)
+                    output.foregroundColor = foreground
+                    return output
+                }
+                config.imageColorTransformer = .init { _ in foreground }
+                button.configuration = config
+            }
         }
     }
 }

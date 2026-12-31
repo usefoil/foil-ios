@@ -3,8 +3,7 @@ import UIKit
 @testable import FoilIOS
 #endif
 
-/// The face and the two overlay panels use the same scalable background. Keep the
-/// large surface layer-backed, with just a repeating 2 pt tile for brushed grain.
+/// The dictation controls share a scalable metal finish with a repeating grain tile.
 class KeyboardSurface: UIView {
     override class var layerClass: AnyClass { CAGradientLayer.self }
     private let grain = UIView()
@@ -27,7 +26,7 @@ class KeyboardSurface: UIView {
         let finish: FoilTheme = palette.flat ? .ink : palette.theme
         let stops: [UIColor]
         switch finish {
-        case .ink: stops = []
+        case .ink, .system: stops = []
         case .brushed: stops = FoilTheme.brushedStops(dark: palette.dark)
         case .folded: stops = FoilTheme.foldedStops(dark: palette.dark)
         case .chrome: stops = FoilTheme.chromeStops(dark: palette.dark)
@@ -91,7 +90,7 @@ class KeyboardSurface: UIView {
 extension KeyboardPalette {
     /// Use a UIButton background image, keeping UIKit's symbol above the finish.
     func micBackground(diameter: CGFloat, recording: Bool, enabled: Bool) -> UIImage? {
-        guard !flat, theme != .ink else { return nil }
+        guard !flat, hasMetal else { return nil }
         let size = CGSize(width: diameter, height: diameter)
         let bounds = CGRect(origin: .zero, size: size)
         let inner = bounds.insetBy(dx: 4, dy: 4)
@@ -166,10 +165,9 @@ extension KeyboardPalette {
         let background = silver && !flat ? (dark ? Self.darkPolish : Self.lightPolish) : nil
         button.clipsToBounds = true
         button.setBackgroundImage(background, for: .normal)
+        button.setBackgroundImage(background, for: .highlighted)
         button.backgroundColor = silver ? FoilTheme.color(0xEFEFF1) : key
-        let title = silver ? FoilTheme.color(0x080809) : keyText
-        button.setTitleColor(title, for: .normal)
-        button.tintColor = title
+        styleKeyTitle(button, silver: silver)
         outline(button)
     }
 }

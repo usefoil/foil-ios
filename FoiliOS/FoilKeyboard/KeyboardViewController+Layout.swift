@@ -101,7 +101,7 @@ extension KeyboardViewController {
         let typing = !access || (prefersTyping && canToggle)
         dictationView.isUserInteractionEnabled = thumb.panel.isHidden
         dictationView.accessibilityElementsHidden = !thumb.panel.isHidden
-        dictationView.isHidden = typing
+        dictationView.isHidden = typing || !thumb.panel.isHidden
         typingKeys.isHidden = !typing
         if typing { typingKeys.update(access: access, canDictate: canToggle) }
     }
@@ -189,8 +189,8 @@ extension KeyboardViewController {
             shortcuts.centerYAnchor.constraint(equalTo: mic.centerYAnchor),
             meter.centerXAnchor.constraint(equalTo: shortcuts.centerXAnchor),
             meter.heightAnchor.constraint(equalToConstant: 48),
-            detail.topAnchor.constraint(equalTo: mic.centerYAnchor, constant: 47),
-            detail.bottomAnchor.constraint(equalTo: keys.topAnchor, constant: -3),
+            detail.topAnchor.constraint(equalTo: mic.centerYAnchor, constant: KeyboardFace.height / 2 + 1),
+            detail.bottomAnchor.constraint(equalTo: keys.topAnchor, constant: -1),
             keys.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -8),
             keys.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             keys.heightAnchor.constraint(equalToConstant: 44),

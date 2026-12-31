@@ -2,6 +2,7 @@ import SwiftUI
 
 struct StudioBrand: View {
     var finish: FoilTheme = .ink
+    private var metal: Bool { finish != .ink && finish != .system }
 
     var body: some View {
         HStack(spacing: 5) {
@@ -9,10 +10,10 @@ struct StudioBrand: View {
             Text("Foil").font(.headline)
         }
         .foregroundStyle(finish.headerText)
-        .padding(.horizontal, finish == .ink ? 0 : 10)
-        .padding(.vertical, finish == .ink ? 0 : 5)
+        .padding(.horizontal, metal ? 10 : 0)
+        .padding(.vertical, metal ? 5 : 0)
         .background {
-            if finish != .ink { FinishSurface(finish: finish).clipShape(Capsule()) }
+            if metal { FinishSurface(finish: finish).clipShape(Capsule()) }
         }
     }
 }
@@ -89,7 +90,7 @@ private struct StudioWave: View {
                 let height = fraction * size.height / 100
                 let rect = CGRect(x: CGFloat(index) * step, y: (size.height - height) / 2,
                                   width: step * 0.56, height: height)
-                let color = finish.headerText.opacity((7...9).contains(index) ? 1 : 0.6)
+                let color = (finish == .system ? finish.accent : finish.headerText).opacity((7...9).contains(index) ? 1 : 0.6)
                 context.fill(Path(roundedRect: rect, cornerRadius: step / 2), with: .color(color))
             }
         }.accessibilityHidden(true)
