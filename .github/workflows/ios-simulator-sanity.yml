@@ -22,7 +22,8 @@ jobs:
   hosted-simulator-sanity:
     name: Hosted simulator sanity
     runs-on: macos-15
-    timeout-minutes: 30
+    # Two 15-minute test attempts plus setup, simulator resets, the unsigned build and logs.
+    timeout-minutes: 40
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -112,7 +113,7 @@ jobs:
           IOS_SIMULATOR_SANITY_RESET_BEFORE_TESTS: "1"
           IOS_SIMULATOR_SANITY_RESET_TIMEOUT_SECONDS: "120"
           IOS_SIMULATOR_SANITY_TEST_ATTEMPTS: "2"
-          IOS_SIMULATOR_SANITY_TEST_TIMEOUT_SECONDS: "600"
+          IOS_SIMULATOR_SANITY_TEST_TIMEOUT_SECONDS: "900"
         run: |
           set -euo pipefail
           scripts/ios-simulator-sanity.sh 2>&1 | tee ci-artifacts/ios-simulator-sanity.txt

@@ -64,13 +64,18 @@ generic iOS build failures still fail immediately. The text artifact records
 `attempt-start`, `timeout`, `retry`, and `simulator-reset` lines when this path
 is used.
 
-Override the retry and reset behavior when reproducing hosted flakiness:
+Each hosted attempt has 15 minutes for compilation, simulator startup, the
+theme and navigation UI tests, and the unit tests. The 40-minute job leaves
+10 minutes for setup, resets, the unsigned build and artifact upload if both
+attempts use the full allowance.
+
+To reproduce the hosted settings locally, run
 
 ```bash
 IOS_SIMULATOR_SANITY_RESET_BEFORE_TESTS=1 \
 IOS_SIMULATOR_SANITY_RESET_TIMEOUT_SECONDS=120 \
 IOS_SIMULATOR_SANITY_TEST_ATTEMPTS=2 \
-IOS_SIMULATOR_SANITY_TEST_TIMEOUT_SECONDS=600 \
+IOS_SIMULATOR_SANITY_TEST_TIMEOUT_SECONDS=900 \
   scripts/ios-simulator-sanity.sh
 ```
 
