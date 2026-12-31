@@ -142,11 +142,7 @@ struct MacSetupView: View {
                   systemImage: state.phase == .recording ? "waveform" : "checkmark.circle.fill")
                 .accessibilityIdentifier("setup-session-ready")
             if state.phase == .recording { AudioLevelBars(level: state.level ?? 0) }
-            Button(role: .destructive) { session.end() } label: {
-                Text("Turn off mic")
-            }
-            .buttonStyle(.bordered)
-            .accessibilityIdentifier("setup-end-session")
+            EndKeyboardSessionButton(session: session)
             if let warning = KeyboardMicChannel.warning(until: state.recordingDeadline, at: Date()) {
                 Text(warning).foregroundStyle(.orange)
             } else if let note = state.note { Text(note) }

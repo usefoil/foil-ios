@@ -5,8 +5,8 @@ import UIKit
 @MainActor
 final class ThemePickerUITests: XCTestCase {
     private let app = XCUIApplication()
-    private let choices = ["ink", "brushed", "folded", "chrome"]
-    private let titles = ["Ink", "Brushed Aluminum", "Folded Foil", "Black Chrome"]
+    private let choices = ["ink", "brushed", "folded", "chrome", "system"]
+    private let titles = ["Ink", "Brushed Aluminum", "Folded Foil", "Black Chrome", "System"]
 
     private var row: XCUIElement { app.buttons["foil-theme"] }
     private var options: [XCUIElement] { choices.map { app.buttons["foil-theme-" + $0] } }
@@ -148,7 +148,7 @@ final class ThemePickerUITests: XCTestCase {
         capture("brushed-large")
         open(0.5)
         XCTAssertEqual(options.map(\.label), titles)
-        XCTAssertEqual(options.map(\.isSelected), [false, true, false, false])
+        XCTAssertEqual(options.map(\.isSelected), choices.indices.map { $0 == 1 })
         XCTAssertTrue(options[1].isHittable)
         XCTAssertGreaterThan(options[1].frame.height, 52)
         capture("brushed-large-open")

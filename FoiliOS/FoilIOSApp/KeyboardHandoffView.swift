@@ -2,6 +2,8 @@ import SwiftUI
 
 struct AudioLevelBars: View {
     let level: UInt8
+    var onHeader = false
+    @Environment(\.foilFinish) private var finish
     @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
@@ -10,11 +12,21 @@ struct AudioLevelBars: View {
                 Capsule().frame(width: 5, height: MicLevel.height(reduced ? 5 : level, index: index))
             }
         }
-        .foregroundStyle(.red)
+        .foregroundStyle(onHeader ? finish.headerText : finish.accent)
         .opacity(0.55 + Double(min(12, level)) * 0.0375)
         .frame(height: 46)
         .animation(reduced ? nil : .easeOut(duration: 0.13), value: level)
         .accessibilityHidden(true)
+    }
+}
+
+struct EndKeyboardSessionButton: View {
+    let session: KeyboardMicSession
+
+    var body: some View {
+        Button("Turn off mic", systemImage: "stop.fill", role: .destructive) { session.end() }
+            .buttonStyle(FinishAction())
+            .accessibilityIdentifier("setup-end-session")
     }
 }
 
@@ -31,7 +43,7 @@ struct KeyboardHandoffView: View {
             ZStack {
                 FinishSurface(finish: finish).clipShape(Circle())
                 if recording {
-                    AudioLevelBars(level: session.status?.level ?? 0)
+                    AudioLevelBars(level: session.status?.level ?? 0, onHeader: true)
                 } else if ready {
                     Image(systemName: "mic.fill").font(.system(size: 48, weight: .medium))
                         .foregroundStyle(finish.headerText)
@@ -58,9 +70,7 @@ struct KeyboardHandoffView: View {
             }
             Spacer()
             if session.status != nil {
-                Button("Turn off mic", role: .destructive) { session.end() }
-                    .buttonStyle(.bordered).controlSize(.large)
-                    .accessibilityIdentifier("setup-end-session")
+                EndKeyboardSessionButton(session: session).controlSize(.large)
             }
         }
         .multilineTextAlignment(.center)

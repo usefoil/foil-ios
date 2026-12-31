@@ -23,7 +23,7 @@ struct StudioSettings<History: View>: View {
                                         .frame(maxWidth: .infinity)
                                         .disabled(provider.retrying)
                                 }
-                                .background(Color(uiColor: FoilTheme.paper))
+                                .background(appearance.finish.grouped)
                                 .navigationTitle("My Mac")
                             } label: { macLabel }
                             .disabled(provider.retrying)
@@ -33,8 +33,8 @@ struct StudioSettings<History: View>: View {
                     }
                     Button("Keyboard setup", systemImage: "keyboard", action: setup)
                 }
-                .listRowBackground(Color(uiColor: FoilTheme.side))
-                .listRowSeparatorTint(Color(uiColor: FoilTheme.rule))
+                .listRowBackground(appearance.finish.row)
+                .listRowSeparatorTint(appearance.finish.separator)
 
                 Section {
                     if provider.useMac {
@@ -54,20 +54,20 @@ struct StudioSettings<History: View>: View {
                         }
                     }
                 }
-                .listRowBackground(Color(uiColor: FoilTheme.side))
-                .listRowSeparatorTint(Color(uiColor: FoilTheme.rule))
+                .listRowBackground(appearance.finish.row)
+                .listRowSeparatorTint(appearance.finish.separator)
 
                 history()
-                    .listRowBackground(Color(uiColor: FoilTheme.side))
-                    .listRowSeparatorTint(Color(uiColor: FoilTheme.rule))
+                    .listRowBackground(appearance.finish.row)
+                    .listRowSeparatorTint(appearance.finish.separator)
 
                 AppSettingsSection(microphone: $microphone, tools: tools)
             }
-            .tint(Color(uiColor: FoilTheme.inkColor))
+            .tint(appearance.finish.accent)
             .scrollContentBackground(.hidden)
             .frame(maxWidth: Studio.isPad ? 700 : .infinity)
             .frame(maxWidth: .infinity)
-            .background(Color(uiColor: FoilTheme.paper))
+            .background(appearance.finish.grouped)
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(Studio.isPad ? .inline : .automatic)
             .toolbar {
@@ -111,8 +111,8 @@ struct AppSettingsSection: View {
                 }.foilForm().navigationTitle("About Foil")
             } label: { Label("About Foil", systemImage: "info.circle") }
         }
-        .listRowBackground(Color(uiColor: FoilTheme.side))
-        .listRowSeparatorTint(Color(uiColor: FoilTheme.rule))
+        .listRowBackground(appearance.finish.row)
+        .listRowSeparatorTint(appearance.finish.separator)
     }
 
     private func version(_ key: String) -> String {

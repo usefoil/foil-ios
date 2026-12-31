@@ -125,7 +125,7 @@ extension ContentView {
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
             }
-            .background(Color(uiColor: FoilTheme.paper))
+            .background(appearance.finish.grouped)
             .navigationDestination(for: ToolsPage.self) { _ in PrivacyPolicyView() }
             .confirmationDialog("Send recording to Groq?", isPresented: Binding(
                 get: { pendingGroqClip != nil },

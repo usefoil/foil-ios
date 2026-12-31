@@ -2,7 +2,7 @@ import UIKit
 
 /// The finish follows this device. The system owns the separate light/dark choice.
 enum FoilTheme: String, CaseIterable, Sendable {
-    case ink, brushed, folded, chrome
+    case ink, brushed, folded, chrome, system
 
     var title: String {
         switch self {
@@ -10,6 +10,7 @@ enum FoilTheme: String, CaseIterable, Sendable {
         case .brushed: "Brushed Aluminum"
         case .folded: "Folded Foil"
         case .chrome: "Black Chrome"
+        case .system: "System"
         }
     }
 
@@ -39,9 +40,16 @@ enum FoilTheme: String, CaseIterable, Sendable {
     static let edge = adaptive(0x99999F, 0x77777D)
     static let side = adaptive(0xF6F6F7, 0x151517)
 
-    // The native switch keeps a white thumb even in dark mode.
-    var switchTrack: UIColor {
+    // Keep white glyphs and text readable on our custom blue controls.
+    static let systemAction = UIColor { traits in
+        if traits.accessibilityContrast == .high { return color(0x004FAF) }
+        return color(traits.userInterfaceStyle == .dark ? 0x006CDF : 0x0066D8)
+    }
+
+    // System leaves toggle appearance to iOS.
+    var switchTrack: UIColor? {
         switch self {
+        case .system: nil
         case .ink, .chrome: Self.adaptive(0x0A0A0B, 0x77777D)
         case .brushed, .folded: Self.adaptive(0x535358, 0x85868B)
         }

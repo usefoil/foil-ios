@@ -2,6 +2,42 @@ import SwiftUI
 import XCTest
 @testable import FoilIOS
 
+// A detached keyboard has no system material. Supply a known backing so an
+// opaque strip at either edge is detectable even when the colors look similar.
+@MainActor
+func renderHostedKeyboard(_ view: UIView, file: StaticString = #filePath, line: UInt = #line) -> UIImage {
+    let dark = view.traitCollection.userInterfaceStyle == .dark
+    let host = FoilTheme.color(dark ? 0x303033 : 0xDDDDDF)
+    let image = UIGraphicsImageRenderer(bounds: view.bounds).image { context in
+        host.setFill()
+        context.fill(view.bounds)
+        view.layer.render(in: context.cgContext)
+    }
+    for y in [CGFloat(0.5), view.bounds.height - 0.5] {
+        for x in [CGFloat(1), view.bounds.midX, view.bounds.width - 1] {
+            let green = keyboardGreen(image, at: CGPoint(x: x, y: y))
+            XCTAssertEqual(green, dark ? 0x30 : 0xDD, accuracy: 1, "Keyboard edge at \(x), \(y)", file: file, line: line)
+        }
+    }
+    return image
+}
+
+func keyboardRGB(in image: UIImage, at point: CGPoint) throws -> (red: UInt8, green: UInt8, blue: UInt8) {
+    let rect = CGRect(x: point.x * image.scale, y: point.y * image.scale, width: 1, height: 1)
+    let pixel = try XCTUnwrap(image.cgImage?.cropping(to: rect))
+    let colorSpace = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+    let context = try XCTUnwrap(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                          space: colorSpace,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    context.draw(pixel, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+    let data = try XCTUnwrap(context.data?.assumingMemoryBound(to: UInt8.self))
+    return (data[0], data[1], data[2])
+}
+
+private func keyboardGreen(_ image: UIImage, at point: CGPoint) -> Int {
+    (try? keyboardRGB(in: image, at: point)).map { Int($0.green) } ?? -1
+}
+
 @MainActor
 final class StudioTests: XCTestCase {
     func testOnlyVerifiedCurrentMacGetsConnectedLabel() {
@@ -72,7 +108,7 @@ extension StudioTests {
             keyboard.applyTheme(theme)
             cases += try checkKeyboardLayouts(keyboard, in: window, theme: theme)
         }
-        XCTAssertEqual(cases, 192)
+        XCTAssertEqual(cases, 240)
     }
 
     private func checkKeyboardLayouts(_ keyboard: TestKeyboard, in window: UIWindow, theme: FoilTheme) throws -> Int {
@@ -88,13 +124,17 @@ extension StudioTests {
                     view.frame = CGRect(x: 0, y: 0, width: width, height: 240)
                     view.layoutIfNeeded()
                     let mic = keyboard.mic
+                    XCTAssertEqual(keyboard.face.isHidden, theme == .ink || theme == .system)
+                    XCTAssertTrue(keyboard.face.frame.contains(mic.frame))
+                    XCTAssertTrue(keyboard.face.frame.contains(keyboard.thumb.shortcuts.frame))
+                    XCTAssertGreaterThan(keyboard.detail.frame.minY, keyboard.face.frame.maxY)
                     XCTAssertTrue(view.hitTest(mic.center, with: nil) === mic)
                     XCTAssertEqual(mic.bounds.width, balanced ? 86 : 80)
                     XCTAssertEqual(mic.frame.midX, balanced ? width / 2 : (left ? 66 : width - 66), accuracy: 1)
                     cases += 1
                     let icon: UIColor = switch theme {
                     case .ink: FoilTheme.paper
-                    case .brushed, .folded: .white
+                    case .brushed, .folded, .system: .white
                     case .chrome: FoilTheme.color(0x060607)
                     }
                     XCTAssertEqual(mic.tintColor.resolvedColor(with: view.traitCollection),
@@ -115,12 +155,12 @@ extension StudioTests {
                     }
                     if width == 414 || (Studio.isPad && width == 1210) {
                         view.layer.displayIfNeeded()
-                        let image = UIGraphicsImageRenderer(bounds: view.bounds).image { view.layer.render(in: $0.cgContext) }
-                        let pixel = try XCTUnwrap(image.cgImage?.cropping(to: CGRect(x: 2, y: 2, width: 1, height: 1)))
-                        let sample = try XCTUnwrap(pixel.dataProvider?.data)
-                        let brightness = try XCTUnwrap(CFDataGetBytePtr(sample))[1]
+                        let image = renderHostedKeyboard(view)
+                        let brightness = keyboardGreen(image, at: CGPoint(x: 20, y: mic.frame.midY))
                         switch theme {
-                        case .ink, .folded:
+                        case .ink, .system:
+                            XCTAssertEqual(brightness, style == .dark ? 0x30 : 0xDD, accuracy: 1)
+                        case .folded:
                             XCTAssertEqual(brightness < 128, style == .dark, "Rendered keyboard must match the window")
                         case .brushed:
                             XCTAssertGreaterThan(brightness, 120)
@@ -153,7 +193,7 @@ extension StudioTests {
                     XCTAssertTrue(view.hitTest(center, with: nil) === key)
                 }
                 if width == 375 || (Studio.isPad && width == 1210) {
-                    let image = UIGraphicsImageRenderer(bounds: view.bounds).image { view.layer.render(in: $0.cgContext) }
+                    let image = renderHostedKeyboard(view)
                     let attachment = XCTAttachment(image: image)
                     attachment.name = "typing-\(theme.rawValue)-\(Int(width))-" + (style == .light ? "light" : "dark")
                     attachment.lifetime = .keepAlways

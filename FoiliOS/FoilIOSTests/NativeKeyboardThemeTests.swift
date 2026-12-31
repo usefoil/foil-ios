@@ -100,6 +100,22 @@ final class NativeKeyboardThemeTests: XCTestCase {
             keyboard.mic.sendActions(for: .touchUpInside)
             XCTAssertEqual(channel.command()?.action, .stop)
             XCTAssertEqual(channel.command()?.request, command.request)
+            state.phase = .processing
+            state.heartbeat = Date()
+            try channel.publish(state)
+            for style in [UIUserInterfaceStyle.light, .dark] {
+                window.overrideUserInterfaceStyle = style
+                window.layoutIfNeeded()
+                keyboard.refresh()
+                keyboard.view.layoutIfNeeded()
+                XCTAssertFalse(keyboard.mic.isEnabled)
+                XCTAssertEqual(keyboard.status.text, "Transcribing…")
+                let mode = style == .light ? "light" : "dark"
+                let name = "native-\(theme.rawValue)-\(mode)-processing"
+                let image = capture(keyboard.view, name: name)
+                let frame = keyboard.mic.frame.insetBy(dx: 26, dy: 26)
+                try checkRenderedContrast(image, frame: frame, name: name)
+            }
         }
     }
 
@@ -126,36 +142,35 @@ final class NativeKeyboardThemeTests: XCTestCase {
         let name = recording ? "native-\(theme.rawValue)-\(mode)-stop" : "web-native-\(theme.rawValue)-\(mode)"
         let image = capture(view, name: name)
 
-        // Inspect the actual rendered button interior, clear of the symbol and metal rim.
         let point = CGPoint(x: mic.frame.minX + 14, y: mic.frame.midY)
-        let pixel = try rgb(in: image, at: point)
-        let symbol = try rgb(in: image, at: mic.center)
-        let chrome = !recording && theme == .chrome
-        XCTAssertGreaterThan(abs(Int(symbol.green) - Int(pixel.green)), chrome ? 105 : 150, "Missing rendered symbol in \(name)")
+        let pixel = try keyboardRGB(in: image, at: point)
+        let symbol = try keyboardRGB(in: image, at: mic.center)
         if recording {
-            XCTAssertGreaterThan(pixel.red, 150, name)
-            XCTAssertLessThan(pixel.green, 75, name)
-        } else if chrome {
+            let label = try XCTUnwrap(keyboard.clear.titleLabel)
+            try checkRenderedContrast(image, frame: label.convert(label.bounds, to: view), name: name)
+            XCTAssertEqual(keyboard.clear.backgroundColor, keyboard.palette.key)
+            let edge = try keyboardRGB(in: image, at: CGPoint(x: mic.center.x - 11, y: mic.center.y))
+            XCTAssertEqual(edge.green, symbol.green, accuracy: 5, "Missing stop square in \(name)")
+        }
+        if theme == .system {
+            XCTAssertLessThan(pixel.red, 10, name)
+            XCTAssertEqual(Int(pixel.green), style == .dark ? 108 : 102, accuracy: 5, name)
+            XCTAssertEqual(Int(pixel.blue), style == .dark ? 223 : 216, accuracy: 5, name)
+            XCTAssertGreaterThan(min(symbol.red, symbol.green, symbol.blue), 240, name)
+            return
+        }
+        XCTAssertEqual(Int(pixel.red), Int(pixel.green), accuracy: 10, "Expected a neutral finish in \(name)")
+        XCTAssertGreaterThan(abs(Int(symbol.green) - Int(pixel.green)), theme == .chrome ? 105 : 150, name)
+        if theme == .chrome {
             XCTAssertLessThan(symbol.green, 35)
             XCTAssertGreaterThan(pixel.green, 115)
-            let highlight = try rgb(in: image, at: CGPoint(x: mic.center.x + 24, y: mic.center.y - 16))
+            let highlight = try keyboardRGB(in: image, at: CGPoint(x: mic.center.x + 24, y: mic.center.y - 16))
             XCTAssertNotEqual(highlight.green, pixel.green, "The dial must have a visible finish")
         } else if theme == .ink && style == .dark {
             XCTAssertGreaterThan(pixel.green, 230, name)
         } else {
             XCTAssertLessThan(pixel.green, 60, name)
         }
-    }
-
-    private func rgb(in image: UIImage, at point: CGPoint) throws -> (red: UInt8, green: UInt8, blue: UInt8) {
-        let rect = CGRect(x: point.x * image.scale, y: point.y * image.scale, width: 1, height: 1)
-        let pixel = try XCTUnwrap(image.cgImage?.cropping(to: rect))
-        let context = try XCTUnwrap(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
-                                              space: CGColorSpaceCreateDeviceRGB(),
-                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-        context.draw(pixel, in: CGRect(x: 0, y: 0, width: 1, height: 1))
-        let data = try XCTUnwrap(context.data?.assumingMemoryBound(to: UInt8.self))
-        return (data[0], data[1], data[2])
     }
 
     func testIncreasedContrastRemovesMetalFinishes() throws {
@@ -171,7 +186,12 @@ final class NativeKeyboardThemeTests: XCTestCase {
             window.layoutIfNeeded()
             keyboard.applyTheme(theme)
             let gradient = try XCTUnwrap(keyboard.face.layer as? CAGradientLayer)
-            XCTAssertEqual(gradient.colors != nil, theme != .ink)
+            XCTAssertEqual(gradient.colors != nil, theme != .ink && theme != .system)
+            if theme == .system {
+                XCTAssertEqual(keyboard.typeButton.layer.borderWidth, 0)
+                XCTAssertNil(keyboard.mic.backgroundImage(for: .normal))
+                XCTAssertNil(keyboard.thumb.space.backgroundImage(for: .normal))
+            }
             window.traitOverrides.accessibilityContrast = .high
             window.layoutIfNeeded()
             XCTAssertEqual(keyboard.view.traitCollection.accessibilityContrast, .high)
@@ -185,7 +205,7 @@ final class NativeKeyboardThemeTests: XCTestCase {
 
     @discardableResult
     private func capture(_ view: UIView, name: String) -> UIImage {
-        let image = UIGraphicsImageRenderer(bounds: view.bounds).image { view.layer.render(in: $0.cgContext) }
+        let image = renderHostedKeyboard(view)
         let attachment = XCTAttachment(image: image)
         attachment.name = name
         attachment.lifetime = .keepAlways
@@ -250,6 +270,7 @@ extension NativeKeyboardThemeTests {
             window.layoutIfNeeded()
             view.layoutIfNeeded()
             XCTAssertFalse(panel.isHidden)
+            XCTAssertTrue(keyboard.dictationView.isHidden)
             XCTAssertTrue(panel.accessibilityViewIsModal)
             XCTAssertFalse(keyboard.dictationView.isUserInteractionEnabled)
             XCTAssertTrue(control.isDescendant(of: panel))
@@ -261,5 +282,69 @@ extension NativeKeyboardThemeTests {
             let mode = style == .light ? "light" : "dark"
             capture(view, name: "\(name)-\(keyboard.theme.rawValue)-\(mode)")
         }
+    }
+}
+
+extension NativeKeyboardThemeTests {
+    func testRenderedShortcutAndKeyContrastBeforeAndAfterFirstDictation() throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let keyboard = TestKeyboard()
+        keyboard.allowed = true
+        keyboard.bridge.reset()
+        let thumb = keyboard.thumb
+        let view = try XCTUnwrap(keyboard.view)
+        window.addSubview(view)
+        defer { view.removeFromSuperview(); keyboard.channel.close(); keyboard.bridge.reset() }
+        view.frame = CGRect(x: 0, y: 0, width: 440, height: 240)
+        try keyboard.channel.publish(.init(session: UUID(), expires: .distantFuture, usesGroq: false, usesMac: true))
+        keyboard.refresh()
+
+        for finish in FoilTheme.allCases {
+            keyboard.applyTheme(finish)
+            for style in [UIUserInterfaceStyle.light, .dark] {
+                window.overrideUserInterfaceStyle = style
+                window.layoutIfNeeded()
+                let name = finish.rawValue + (style == .light ? "-light" : "-dark")
+                for balanced in [true, false] {
+                    keyboard.applyLayout(balanced: balanced, left: false)
+                    let layout = balanced ? "balanced" : "thumb"
+                    thumb.reset()
+                    for state in ["empty", "ready", "press"] {
+                        if state == "ready" { thumb.remember("Sample") }
+                        thumb.update(at: Date(), since: nil, editing: true, canOpen: true)
+                        for button in [thumb.copy, thumb.recent, thumb.space, keyboard.typeButton] {
+                            button.isHighlighted = state == "press"
+                        }
+                        view.layoutIfNeeded()
+                        XCTAssertEqual(thumb.copy.isEnabled, state != "empty")
+                        let id = "color-\(name)-\(layout)-\(state)"
+                        let image = capture(view, name: id)
+                        for item in [keyboard.status, keyboard.detail, thumb.copy.titleLabel, thumb.copy.imageView, thumb.recent.titleLabel,
+                                     keyboard.typeButton.titleLabel, thumb.space.titleLabel] {
+                            let element = try XCTUnwrap(item)
+                            let frame = element.convert(element.bounds, to: view)
+                            try checkRenderedContrast(image, frame: frame, name: id)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // UIKit may fade the actual glyphs even when currentTitleColor is opaque.
+    // Compare the solid stroke and background inside each label or symbol.
+    private func checkRenderedContrast(_ image: UIImage, frame: CGRect, name: String) throws {
+        let rect = frame.applying(CGAffineTransform(scaleX: image.scale, y: image.scale))
+        let crop = try XCTUnwrap(image.cgImage?.cropping(to: rect))
+        let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.linearGray))
+        let context = try XCTUnwrap(CGContext(data: nil, width: crop.width, height: crop.height, bitsPerComponent: 8,
+                                              bytesPerRow: crop.width, space: space, bitmapInfo: CGImageAlphaInfo.none.rawValue))
+        context.draw(crop, in: CGRect(x: 0, y: 0, width: crop.width, height: crop.height))
+        let pixels = try XCTUnwrap(context.data?.assumingMemoryBound(to: UInt8.self))
+        let values = UnsafeBufferPointer(start: pixels, count: crop.width * crop.height)
+        let darkest = Double(try XCTUnwrap(values.min())) / 255
+        let brightest = Double(try XCTUnwrap(values.max())) / 255
+        XCTAssertGreaterThanOrEqual((brightest + 0.05) / (darkest + 0.05), 4.5, "\(name) at \(frame)")
     }
 }

@@ -103,6 +103,13 @@ final class WebKitThemeTests: XCTestCase {
         try await waitFor("stop event") { keyboard.directPhase == .finishing }
         let stopped = try await web.evaluateJavaScript("window.originalClip.recorder.state === 'inactive'")
         XCTAssertEqual(stopped as? Bool, true)
+        let processing = try await web.evaluateJavaScript("""
+            window.originalButton.disabled && window.originalButton.getAttribute('aria-label') === 'Transcribing…'
+                && getComputedStyle(window.originalButton).opacity === '1'
+                && getComputedStyle(document.querySelector('.wave')).display !== 'none'
+                && getComputedStyle(document.querySelector('.mic')).display === 'none'
+            """)
+        XCTAssertEqual(processing as? Bool, true)
         XCTAssertNil(keyboard.transfer)
         XCTAssertTrue(keyboard.directAudio.isEmpty)
     }
@@ -221,18 +228,21 @@ final class WebKitThemeTests: XCTestCase {
             fill = 0xefeff1
             glyph = 0x060607
             if !sample.high { try assertPixel(image, x: 0.03, rgb: 0x09090a, name: name) }
+        case .system:
+            fill = sample.high ? 0x004faf : (sample.mode == .dark ? 0x006cdf : 0x0066d8)
+            glyph = 0xffffff
         }
         if sample.recording {
-            try assertPixel(image, x: 0.25, rgb: 0xbf1d28, name: name)
             // The stop square is wider than the microphone stem.
-            try assertPixel(image, x: 0.38, rgb: 0xffffff, name: name)
-        } else if sample.theme == .chrome && !sample.high {
+            try assertPixel(image, x: 0.38, rgb: glyph, name: name)
+        }
+        if sample.theme == .chrome && !sample.high {
             try assertMachinedSilver(image, radius: 0.33, name: name)
         } else {
             let brushedGradient = sample.theme == .brushed && !sample.high
             try assertPixel(image, x: 0.25, rgb: fill, name: name, gradient: brushedGradient)
         }
-        try assertPixel(image, x: 0.5, rgb: sample.recording ? 0xffffff : glyph, name: name)
+        try assertPixel(image, x: 0.5, rgb: glyph, name: name)
     }
 
     // Sample two known opposing tones of the conic dial, away from the icon.

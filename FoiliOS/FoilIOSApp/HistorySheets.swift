@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct TranscriptSheet: View {
+    @Environment(\.foilFinish) private var finish
     let entry: DictationHistory.Entry
     let pending: Bool
     let copy: () -> Void
@@ -16,7 +17,7 @@ struct TranscriptSheet: View {
                 Text(entry.text).font(.title3).textSelection(.enabled).privacySensitive()
                     .frame(maxWidth: .infinity, alignment: .leading).padding()
             }
-            .background(Color(uiColor: FoilTheme.paper))
+            .background(finish.canvas)
             .safeAreaInset(edge: .bottom) {
                 VStack {
                     Button { copy(); dismiss() } label: {
@@ -46,6 +47,7 @@ struct TranscriptSheet: View {
 }
 
 struct RecoverySheet: View {
+    @Environment(\.foilFinish) private var finish
     @ObservedObject var provider: TranscriptionController
     let clips: [DictationHistory.Clip]
     let initial: DictationHistory.Clip
@@ -96,7 +98,7 @@ struct RecoverySheet: View {
                     if let problem { Text(problem).foregroundStyle(.red) }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding()
             }
-            .background(Color(uiColor: FoilTheme.paper))
+            .background(finish.canvas)
             .safeAreaInset(edge: .bottom) {
                 VStack {
                     if working {

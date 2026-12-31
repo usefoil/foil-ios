@@ -48,7 +48,7 @@ struct ContentView: View {
         externalStart && (session.starting || session.status != nil || SessionShortcut.shared.pending?.keyboard != nil)
     }
 
-    @State private var appearance = FoilAppearance()
+    @State var appearance = FoilAppearance()
     @State private var page = HistoryTabs.Page.history
     @State private var setupRequested = false
 
@@ -65,7 +65,7 @@ struct ContentView: View {
         .sheet(isPresented: $showingTools, onDismiss: refresh) { tools }
         .environment(appearance)
         .environment(\.foilFinish, appearance.finish)
-        .tint(Color(uiColor: FoilTheme.inkColor))
+        .tint(appearance.finish.accent)
         .onChange(of: selectedRouteID, initial: true) { _, route in
             showingSession = false
             transcription.useMac = route == FoilDictationLoopPresenter.macRouteID
@@ -147,8 +147,8 @@ struct ContentView: View {
                     }
                 }
             }
-            .background(Color(uiColor: Studio.paper))
-            .tint(Color(uiColor: Studio.accent))
+            .background(appearance.finish.canvas)
+            .tint(appearance.finish.accent)
             .navigationTitle("Foil")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(showingHandoff ? .hidden : .visible, for: .navigationBar)

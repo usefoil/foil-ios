@@ -15,7 +15,7 @@ final class TypingKeys: UIStackView {
     var nextKeyboard: ((UIView, UIEvent) -> Void)?
     var switchMode: (() -> Void)?
     private let message = UILabel()
-    private let mode = UIButton(type: .system)
+    private let mode = UIButton.keyboardTextKey()
     private weak var space: UIButton?
     private let rows = UIStackView()
 
@@ -110,7 +110,7 @@ final class TypingKeys: UIStackView {
 
     func apply(_ palette: KeyboardPalette) {
         colors = palette
-        message.textColor = palette.text
+        message.textColor = .label
         for case let row as UIStackView in rows.arrangedSubviews {
             for case let button as UIButton in row.arrangedSubviews {
                 button.layer.cornerRadius = 6
@@ -134,7 +134,7 @@ final class TypingKeys: UIStackView {
     }
 
     private func key(_ text: String, action: @escaping () -> Void) -> UIButton {
-        let button = UIButton(type: .system)
+        let button = UIButton.keyboardTextKey()
         button.setTitle(text, for: .normal)
         button.titleLabel?.font = .preferredFont(forTextStyle: .body)
         button.titleLabel?.adjustsFontSizeToFitWidth = true

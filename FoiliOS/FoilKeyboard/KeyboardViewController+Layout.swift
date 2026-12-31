@@ -16,7 +16,7 @@ private struct SessionLink: View {
                 .foregroundStyle(Color(uiColor: colors.micIcon))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background {
-                    if let face = colors.micBackground(diameter: 86, recording: false, enabled: true) {
+                    if let face = colors.micBackground(diameter: 86) {
                         Image(uiImage: face).resizable()
                     } else {
                         Circle().fill(Color(uiColor: colors.micFill))
@@ -59,6 +59,11 @@ extension KeyboardViewController {
         insert.setTitle("Insert latest", for: .normal)
         insert.addTarget(self, action: #selector(insertLatest), for: .touchUpInside)
         clear.accessibilityIdentifier = "foil-keyboard-clear-latest"
+        var discard = UIButton.Configuration.plain()
+        discard.image = UIImage(systemName: "trash", withConfiguration: UIImage.SymbolConfiguration(pointSize: 14))
+        discard.imagePadding = 4
+        discard.contentInsets = .zero
+        clear.configuration = discard
         clear.setTitle("Clear", for: .normal)
         clear.addTarget(self, action: #selector(clearLatest), for: .touchUpInside)
         fallback.setTitle("Use app", for: .normal)
@@ -101,7 +106,7 @@ extension KeyboardViewController {
         let typing = !access || (prefersTyping && canToggle)
         dictationView.isUserInteractionEnabled = thumb.panel.isHidden
         dictationView.accessibilityElementsHidden = !thumb.panel.isHidden
-        dictationView.isHidden = typing
+        dictationView.isHidden = typing || !thumb.panel.isHidden
         typingKeys.isHidden = !typing
         if typing { typingKeys.update(access: access, canDictate: canToggle) }
     }
@@ -189,8 +194,8 @@ extension KeyboardViewController {
             shortcuts.centerYAnchor.constraint(equalTo: mic.centerYAnchor),
             meter.centerXAnchor.constraint(equalTo: shortcuts.centerXAnchor),
             meter.heightAnchor.constraint(equalToConstant: 48),
-            detail.topAnchor.constraint(equalTo: mic.centerYAnchor, constant: 47),
-            detail.bottomAnchor.constraint(equalTo: keys.topAnchor, constant: -3),
+            detail.topAnchor.constraint(equalTo: mic.centerYAnchor, constant: KeyboardFace.height / 2 + 1),
+            detail.bottomAnchor.constraint(equalTo: keys.topAnchor, constant: -1),
             keys.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -8),
             keys.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             keys.heightAnchor.constraint(equalToConstant: 44),

@@ -89,6 +89,9 @@ struct FoilRouteChoiceButton: View {
 }
 
 struct FoilSetupReadinessPanel: View {
+    @Environment(\.foilFinish) private var finish
+    private var tone: Color { presentation.tone.color(for: finish) }
+
     let presentation: FoilSetupReadinessPresentation
 
     var body: some View {
@@ -109,17 +112,17 @@ struct FoilSetupReadinessPanel: View {
 
             Text(presentation.nextAction)
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(presentation.tone.color)
+                .foregroundStyle(tone)
                 .lineLimit(3)
                 .minimumScaleFactor(0.8)
                 .accessibilityIdentifier("setup-readiness-next-action")
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(presentation.tone.color.opacity(0.10), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(tone.opacity(0.10), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(presentation.tone.color.opacity(0.28))
+                .strokeBorder(tone.opacity(0.28))
         )
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("setup-readiness-summary")
