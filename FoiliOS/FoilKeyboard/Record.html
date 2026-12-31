@@ -12,7 +12,7 @@ button {
  --fill:#0a0a0b; --glyph:white; --edge:#55555a;
  appearance:none; box-sizing:border-box; border:0; display:grid; place-items:center;
  width:100vw; height:100vh; padding:0; border-radius:50%; touch-action:manipulation;
- background:var(--state, var(--fill)); color:var(--glyph); box-shadow:var(--rim, none);
+ background:var(--fill); color:var(--glyph); box-shadow:var(--rim, none);
 }
 button[data-appearance=dark] { --fill:white; --glyph:#0a0a0b; --edge:#d1d2d7 }
 button[data-finish=system] { --fill:#0066d8; --glyph:white }
@@ -23,7 +23,7 @@ button[data-finish=brushed] { --fill:linear-gradient(#292930,#070708); --glyph:w
 button[data-finish=brushed][data-contrast=high] { --fill:#070708; --rim:none }
 button[data-finish=folded] { --fill:#0b0b0e; --glyph:white }
 button[data-finish=folded][data-contrast=normal] {
- --face:var(--state, #08080a);
+ --face:#08080a;
  border:4px solid transparent;
  background:linear-gradient(var(--face),var(--face)) padding-box, var(--dial);
  background-origin:border-box;
@@ -34,15 +34,18 @@ button[data-finish=chrome] { --fill:var(--dial); --glyph:#060607;
 button[data-finish=chrome][data-contrast=high] { --fill:#efeff1; --rim:none }
 button:focus-visible { outline:2px solid currentColor; outline-offset:-7px }
 button:active { opacity:.75 }
-button:disabled { --state:#626267; color:white }
-button.recording { --state:#bf1d28; color:white }
-button.recording svg { display:none }
-button.recording:after { content:''; background:white; width:26px; height:26px; border-radius:6px }
+button:disabled { opacity:.72; -webkit-text-fill-color:currentColor }
+button.processing { opacity:1 }
+button.recording svg, button.processing .mic, button:not(.processing) .wave { display:none }
+button.recording:after { content:''; background:currentColor; width:30px; height:30px; border-radius:6px }
 </style>
 <button aria-label="Dictate to Mac">
-<svg aria-hidden="true" width="28" height="34" viewBox="0 0 38 46" fill="currentColor">
+<svg class="mic" aria-hidden="true" width="28" height="34" viewBox="0 0 38 46" fill="currentColor">
 <rect x="10" y="1" width="18" height="29" rx="9"/>
 <path d="M3 20a16 16 0 0 0 32 0M19 36v8M11 44h16" stroke="currentColor" stroke-width="3.6" fill="none" stroke-linecap="round"/>
+</svg>
+<svg class="wave" aria-hidden="true" width="34" height="34" viewBox="0 0 34 34">
+<path d="M3 14v6M10 9v16M17 3v28M24 9v16M31 14v6" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>
 </svg>
 </button>
 <script>
@@ -73,6 +76,8 @@ function finish(s) {
   button.disabled = true;
   s.recorder.stop();
   release(s);
+  button.className = 'processing';
+  button.setAttribute('aria-label','Transcribing…');
   post('stopped');
 }
 // A fan can stay above the absolute silence threshold. Require the selected duration

@@ -12,7 +12,7 @@ class KeyboardViewController: UIInputViewController {
     let channel = KeyboardMicChannel()
     let status = UILabel()
     let detail = UILabel()
-    let mic = UIButton(type: .system)
+    let mic = UIButton(type: .custom)
     let meter = KeyboardLevelMeter()
     let insert = UIButton.keyboardTextKey()
     let clear = UIButton(type: .custom)
@@ -342,8 +342,9 @@ class KeyboardViewController: UIInputViewController {
         mic.isEnabled = enabled
         mic.accessibilityLabel = sessionRequest != nil ? "Cancel start" : (recording ? "Stop recording" : title)
         mic.accessibilityHint = hint
-        face.updateMic(mic, palette: palette, recording: recording, enabled: enabled)
         let symbol = sessionRequest != nil ? "xmark" : recording ? "stop.fill" : (state?.phase == .processing ? "waveform" : "mic.fill")
-        mic.setImage(UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 32)), for: .normal)
+        let image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 32))
+        mic.setImage(image, for: .normal)
+        mic.setImage(state?.phase == .processing ? image : nil, for: .disabled)
     }
 }

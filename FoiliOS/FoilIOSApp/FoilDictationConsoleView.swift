@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct FoilDictationConsoleView: View {
+    @Environment(\.foilFinish) private var finish
+    private var tone: Color { stage.tone.color(for: finish) }
+
     let stage: FoilAppLoopPresentation
     let snapshotMessage: String
     let audioStatus: String
@@ -28,10 +31,10 @@ struct FoilDictationConsoleView: View {
                 Spacer(minLength: 8)
                 Text(stage.badge)
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(stage.tone.color)
+                    .foregroundStyle(tone)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
-                    .background(stage.tone.color.opacity(0.12), in: Capsule())
+                    .background(tone.opacity(0.12), in: Capsule())
             }
 
             Text(stage.detail)
@@ -89,7 +92,7 @@ struct FoilDictationConsoleView: View {
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(stage.tone.color.opacity(0.28))
+                .strokeBorder(tone.opacity(0.28))
         )
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("dictation-console")

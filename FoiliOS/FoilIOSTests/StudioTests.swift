@@ -22,15 +22,20 @@ func renderHostedKeyboard(_ view: UIView, file: StaticString = #filePath, line: 
     return image
 }
 
-private func keyboardGreen(_ image: UIImage, at point: CGPoint) -> Int {
+func keyboardRGB(in image: UIImage, at point: CGPoint) throws -> (red: UInt8, green: UInt8, blue: UInt8) {
     let rect = CGRect(x: point.x * image.scale, y: point.y * image.scale, width: 1, height: 1)
-    guard let pixel = image.cgImage?.cropping(to: rect),
-          let space = CGColorSpace(name: CGColorSpace.sRGB),
-          let context = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
-                                  space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
-          let bytes = context.data?.assumingMemoryBound(to: UInt8.self) else { return -1 }
+    let pixel = try XCTUnwrap(image.cgImage?.cropping(to: rect))
+    let colorSpace = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+    let context = try XCTUnwrap(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                          space: colorSpace,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
     context.draw(pixel, in: CGRect(x: 0, y: 0, width: 1, height: 1))
-    return Int(bytes[1])
+    let data = try XCTUnwrap(context.data?.assumingMemoryBound(to: UInt8.self))
+    return (data[0], data[1], data[2])
+}
+
+private func keyboardGreen(_ image: UIImage, at point: CGPoint) -> Int {
+    (try? keyboardRGB(in: image, at: point)).map { Int($0.green) } ?? -1
 }
 
 @MainActor

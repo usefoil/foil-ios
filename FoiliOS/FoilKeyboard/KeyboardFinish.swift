@@ -89,7 +89,7 @@ class KeyboardSurface: UIView {
 
 extension KeyboardPalette {
     /// Use a UIButton background image, keeping UIKit's symbol above the finish.
-    func micBackground(diameter: CGFloat, recording: Bool, enabled: Bool) -> UIImage? {
+    func micBackground(diameter: CGFloat) -> UIImage? {
         guard !flat, hasMetal else { return nil }
         let size = CGSize(width: diameter, height: diameter)
         let bounds = CGRect(origin: .zero, size: size)
@@ -104,14 +104,12 @@ extension KeyboardPalette {
                 UIBezierPath(ovalIn: bounds.insetBy(dx: 1, dy: 1)).fill()
             }
             UIBezierPath(ovalIn: inner).addClip()
-            let fill = recording ? stop : (enabled ? micFill : disabled)
-            fill.setFill()
+            micFill.setFill()
             context.fill(inner)
-            guard enabled && !recording else { return }
             if theme == .chrome {
                 Self.dial.draw(in: inner)
             } else if theme == .brushed {
-                Self.linear([FoilTheme.color(0x292930), fill], in: context.cgContext,
+                Self.linear([FoilTheme.color(0x292930), micFill], in: context.cgContext,
                             from: CGPoint(x: 0, y: inner.minY), to: CGPoint(x: 0, y: inner.maxY))
             }
         }

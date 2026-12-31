@@ -95,7 +95,6 @@ final class FoilThemeTests: XCTestCase {
                 }
                 let palette = KeyboardPalette(theme: finish, traits: traits)
                 checkContrast(palette.keyText.resolvedColor(with: traits), palette.key.resolvedColor(with: traits))
-                checkContrast(.white, palette.stop)
                 checkContrast(palette.micIcon.resolvedColor(with: traits), palette.micFill.resolvedColor(with: traits))
                 checkContrast(palette.detail.resolvedColor(with: traits), palette.face.resolvedColor(with: traits))
             }

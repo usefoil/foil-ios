@@ -16,7 +16,7 @@ private struct SessionLink: View {
                 .foregroundStyle(Color(uiColor: colors.micIcon))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background {
-                    if let face = colors.micBackground(diameter: 86, recording: false, enabled: true) {
+                    if let face = colors.micBackground(diameter: 86) {
                         Image(uiImage: face).resizable()
                     } else {
                         Circle().fill(Color(uiColor: colors.micFill))
@@ -59,6 +59,11 @@ extension KeyboardViewController {
         insert.setTitle("Insert latest", for: .normal)
         insert.addTarget(self, action: #selector(insertLatest), for: .touchUpInside)
         clear.accessibilityIdentifier = "foil-keyboard-clear-latest"
+        var discard = UIButton.Configuration.plain()
+        discard.image = UIImage(systemName: "trash", withConfiguration: UIImage.SymbolConfiguration(pointSize: 14))
+        discard.imagePadding = 4
+        discard.contentInsets = .zero
+        clear.configuration = discard
         clear.setTitle("Clear", for: .normal)
         clear.addTarget(self, action: #selector(clearLatest), for: .touchUpInside)
         fallback.setTitle("Use app", for: .normal)

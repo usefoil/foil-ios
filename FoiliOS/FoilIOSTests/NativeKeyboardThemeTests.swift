@@ -100,6 +100,22 @@ final class NativeKeyboardThemeTests: XCTestCase {
             keyboard.mic.sendActions(for: .touchUpInside)
             XCTAssertEqual(channel.command()?.action, .stop)
             XCTAssertEqual(channel.command()?.request, command.request)
+            state.phase = .processing
+            state.heartbeat = Date()
+            try channel.publish(state)
+            for style in [UIUserInterfaceStyle.light, .dark] {
+                window.overrideUserInterfaceStyle = style
+                window.layoutIfNeeded()
+                keyboard.refresh()
+                keyboard.view.layoutIfNeeded()
+                XCTAssertFalse(keyboard.mic.isEnabled)
+                XCTAssertEqual(keyboard.status.text, "Transcribing…")
+                let mode = style == .light ? "light" : "dark"
+                let name = "native-\(theme.rawValue)-\(mode)-processing"
+                let image = capture(keyboard.view, name: name)
+                let frame = keyboard.mic.frame.insetBy(dx: 26, dy: 26)
+                try checkRenderedContrast(image, frame: frame, name: name)
+            }
         }
     }
 
@@ -126,44 +142,35 @@ final class NativeKeyboardThemeTests: XCTestCase {
         let name = recording ? "native-\(theme.rawValue)-\(mode)-stop" : "web-native-\(theme.rawValue)-\(mode)"
         let image = capture(view, name: name)
 
-        // Inspect the actual rendered button interior, clear of the symbol and metal rim.
         let point = CGPoint(x: mic.frame.minX + 14, y: mic.frame.midY)
-        let pixel = try rgb(in: image, at: point)
-        let symbol = try rgb(in: image, at: mic.center)
-        let chrome = !recording && theme == .chrome
-        if !recording && theme == .system {
+        let pixel = try keyboardRGB(in: image, at: point)
+        let symbol = try keyboardRGB(in: image, at: mic.center)
+        if recording {
+            let label = try XCTUnwrap(keyboard.clear.titleLabel)
+            try checkRenderedContrast(image, frame: label.convert(label.bounds, to: view), name: name)
+            XCTAssertEqual(keyboard.clear.backgroundColor, keyboard.palette.key)
+            let edge = try keyboardRGB(in: image, at: CGPoint(x: mic.center.x - 11, y: mic.center.y))
+            XCTAssertEqual(edge.green, symbol.green, accuracy: 5, "Missing stop square in \(name)")
+        }
+        if theme == .system {
             XCTAssertLessThan(pixel.red, 10, name)
             XCTAssertEqual(Int(pixel.green), style == .dark ? 108 : 102, accuracy: 5, name)
             XCTAssertEqual(Int(pixel.blue), style == .dark ? 223 : 216, accuracy: 5, name)
             XCTAssertGreaterThan(min(symbol.red, symbol.green, symbol.blue), 240, name)
             return
         }
-        XCTAssertGreaterThan(abs(Int(symbol.green) - Int(pixel.green)), chrome ? 105 : 150, "Missing rendered symbol in \(name)")
-        if recording {
-            XCTAssertGreaterThan(pixel.red, 150, name)
-            XCTAssertLessThan(pixel.green, 75, name)
-        } else if chrome {
+        XCTAssertEqual(Int(pixel.red), Int(pixel.green), accuracy: 10, "Expected a neutral finish in \(name)")
+        XCTAssertGreaterThan(abs(Int(symbol.green) - Int(pixel.green)), theme == .chrome ? 105 : 150, name)
+        if theme == .chrome {
             XCTAssertLessThan(symbol.green, 35)
             XCTAssertGreaterThan(pixel.green, 115)
-            let highlight = try rgb(in: image, at: CGPoint(x: mic.center.x + 24, y: mic.center.y - 16))
+            let highlight = try keyboardRGB(in: image, at: CGPoint(x: mic.center.x + 24, y: mic.center.y - 16))
             XCTAssertNotEqual(highlight.green, pixel.green, "The dial must have a visible finish")
         } else if theme == .ink && style == .dark {
             XCTAssertGreaterThan(pixel.green, 230, name)
         } else {
             XCTAssertLessThan(pixel.green, 60, name)
         }
-    }
-
-    private func rgb(in image: UIImage, at point: CGPoint) throws -> (red: UInt8, green: UInt8, blue: UInt8) {
-        let rect = CGRect(x: point.x * image.scale, y: point.y * image.scale, width: 1, height: 1)
-        let pixel = try XCTUnwrap(image.cgImage?.cropping(to: rect))
-        let colorSpace = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
-        let context = try XCTUnwrap(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
-                                              space: colorSpace,
-                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-        context.draw(pixel, in: CGRect(x: 0, y: 0, width: 1, height: 1))
-        let data = try XCTUnwrap(context.data?.assumingMemoryBound(to: UInt8.self))
-        return (data[0], data[1], data[2])
     }
 
     func testIncreasedContrastRemovesMetalFinishes() throws {

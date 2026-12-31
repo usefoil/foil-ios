@@ -50,12 +50,9 @@ struct KeyboardMicView: View {
                       systemImage: active ? "stop.fill" : (microphone.needsSettings ? "mic.slash.fill" : "mic.fill"))
                     .labelStyle(.iconOnly)
                     .font(.system(size: 60, weight: .medium))
-                    .foregroundStyle(active ? Color.white : finish.actionText)
+                    .foregroundStyle(finish.actionText)
                     .frame(width: 154, height: 154)
-                    .background {
-                        if active { Circle().fill(Color(uiColor: FoilTheme.color(0xBD2633))) }
-                        else { FinishSurface(finish: finish, action: true).clipShape(Circle()) }
-                    }
+                    .background { FinishSurface(finish: finish, action: true).clipShape(Circle()) }
                     .overlay { if finish != .system { Circle().strokeBorder(Color(uiColor: FoilTheme.inkColor)) } }
                     .background { FinishSurface(finish: finish).clipShape(Circle()).padding(-12) }
                     .padding(12)

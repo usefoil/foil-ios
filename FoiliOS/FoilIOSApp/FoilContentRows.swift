@@ -48,14 +48,10 @@ struct FoilSetupRow: View {
 }
 
 extension FoilLoopTone {
-    var color: Color {
+    func color(for finish: FoilTheme) -> Color {
         switch self {
-        case .ready:
-            .accentColor
-        case .live:
-            .red
-        case .working:
-            .blue
+        case .ready, .live, .working:
+            finish.accent
         case .success:
             .green
         case .attention:

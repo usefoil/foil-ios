@@ -101,8 +101,6 @@ struct KeyboardPalette {
         }
     }
 
-    var stop: UIColor { FoilTheme.color(0xBF1D28) }
-    var disabled: UIColor { FoilTheme.color(0x626267) }
     var foldedRim: UIColor { FoilTheme.color(dark ? 0xD1D2D7 : 0x55555A) }
 
     func outline(_ view: UIView, onFace: Bool = false) {
@@ -132,8 +130,6 @@ final class KeyboardFace: KeyboardSurface {
     static let height: CGFloat = 100
     let brand = UILabel()
     let mark = UIImageView(image: Studio.mark)
-    private var recording = false
-    private var enabled = true
     private(set) var theme = FoilTheme.ink
 
     func apply(_ palette: KeyboardPalette, mic: UIButton) {
@@ -146,19 +142,14 @@ final class KeyboardFace: KeyboardSurface {
         styleMic(mic, palette: palette)
     }
 
-    func updateMic(_ mic: UIButton, palette: KeyboardPalette, recording: Bool, enabled: Bool) {
-        guard self.recording != recording || self.enabled != enabled else { return }
-        self.recording = recording
-        self.enabled = enabled
-        styleMic(mic, palette: palette)
-    }
-
+    // Mic, Stop and waveform share one finish. Only the glyph and enabled state change.
     func styleMic(_ mic: UIButton, palette: KeyboardPalette) {
-        let image = palette.micBackground(diameter: mic.layer.cornerRadius * 2, recording: recording, enabled: enabled)
-        let fill = recording ? palette.stop : (enabled ? palette.micFill : palette.disabled)
-        mic.tintColor = recording || !enabled ? .white : palette.micIcon
-        mic.backgroundColor = image == nil ? fill : .clear
+        let image = palette.micBackground(diameter: mic.layer.cornerRadius * 2)
+        mic.tintColor = palette.micIcon
+        mic.backgroundColor = image == nil ? palette.micFill : .clear
         mic.setBackgroundImage(image, for: .normal)
+        // UIKit otherwise fades the metal through the disabled waveform.
+        mic.setBackgroundImage(image, for: .disabled)
         mic.layer.borderWidth = palette.flat && palette.theme == .folded ? 2 : 0
         mic.layer.borderColor = palette.foldedRim.cgColor
     }
@@ -232,17 +223,12 @@ extension KeyboardViewController {
         view.tintColor = .label
         status.textColor = .label
         detail.textColor = .label
-        meter.subviews.forEach { $0.backgroundColor = colors.text }
+        meter.subviews.forEach { $0.backgroundColor = theme == .system ? .systemBlue : colors.text }
         for case let button as UIButton in thumb.keys.arrangedSubviews {
             if button === thumb.space { colors.styleAction(button) } else { colors.styleKey(button) }
         }
         colors.styleAction(insert)
-        clear.backgroundColor = theme == .brushed ? .white : colors.key
-        colors.outline(clear)
-        let darkBackground = theme == .chrome || (theme != .brushed && colors.dark)
-        let destructive = FoilTheme.color(theme == .system ? 0xFFB0B4 : 0xFF9094)
-        clear.setTitleColor(darkBackground ? destructive : colors.stop, for: .normal)
-        clear.setTitleColor(colors.text, for: .highlighted)
+        colors.styleKey(clear)
         typingKeys.apply(colors)
         thumb.panel.apply(colors)
         styleShortcuts()
