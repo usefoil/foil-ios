@@ -8,23 +8,24 @@ const page = readFileSync(new URL('../FoiliOS/FoilKeyboard/Record.html', import.
 const script = recorderScript(page)
 
 function recorderScript(html) {
-  const tags = [...html.matchAll(/<\/?script\b[^>]*>/gi)]
-  assert.deepEqual(tags.map(tag => tag[0].toLowerCase()), ['<script>', '</script>'],
-    'Record.html must contain exactly one plain inline script')
-  const [open, close] = tags
-  const source = html.slice(open.index + open[0].length, close.index)
+  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)]
+  assert.equal(scripts.length, 1, 'Record.html must contain exactly one inline script')
+  const [, attributes, source] = scripts[0]
+  assert.equal(attributes.trim(), '', 'Record.html must use a plain inline script')
   assert.ok(source.trim(), 'Record.html recorder script must not be empty')
   return source
 }
 
 test('recorder tags are case-insensitive and preserve script contents', () => {
-  assert.equal(recorderScript('<SCRIPT>startRecording()</ScRiPt>'), 'startRecording()')
+  const source = 'const tagLabel = "<script>"; startRecording()'
+  assert.equal(recorderScript(`<SCRIPT>${source}</ScRiPt>`), source)
 })
 
-test('missing, empty or multiple recorder scripts fail clearly', () => {
-  assert.throws(() => recorderScript(''), /exactly one plain inline script/)
+test('missing, external, empty or multiple recorder scripts fail clearly', () => {
+  assert.throws(() => recorderScript(''), /exactly one inline script/)
+  assert.throws(() => recorderScript('<script src="other.js"></script>'), /plain inline script/)
   assert.throws(() => recorderScript('<script> </script>'), /must not be empty/)
-  assert.throws(() => recorderScript(page + '<SCRIPT>other()</SCRIPT>'), /exactly one plain inline script/)
+  assert.throws(() => recorderScript(page + '<SCRIPT>other()</SCRIPT>'), /exactly one inline script/)
 })
 
 function keyboard({ denied = false, pause, bytes = 7 } = {}) {
