@@ -5,7 +5,27 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
 const page = readFileSync(new URL('../FoiliOS/FoilKeyboard/Record.html', import.meta.url), 'utf8')
-const script = page.match(/<script>([\s\S]+?)<\/script>/)[1]
+const script = recorderScript(page)
+
+function recorderScript(html) {
+  const tags = [...html.matchAll(/<\/?script\b[^>]*>/gi)]
+  assert.deepEqual(tags.map(tag => tag[0].toLowerCase()), ['<script>', '</script>'],
+    'Record.html must contain exactly one plain inline script')
+  const [open, close] = tags
+  const source = html.slice(open.index + open[0].length, close.index)
+  assert.ok(source.trim(), 'Record.html recorder script must not be empty')
+  return source
+}
+
+test('recorder tags are case-insensitive and preserve script contents', () => {
+  assert.equal(recorderScript('<SCRIPT>startRecording()</ScRiPt>'), 'startRecording()')
+})
+
+test('missing, empty or multiple recorder scripts fail clearly', () => {
+  assert.throws(() => recorderScript(''), /exactly one plain inline script/)
+  assert.throws(() => recorderScript('<script> </script>'), /must not be empty/)
+  assert.throws(() => recorderScript(page + '<SCRIPT>other()</SCRIPT>'), /exactly one plain inline script/)
+})
 
 function keyboard({ denied = false, pause, bytes = 7 } = {}) {
   const events = [], meter = []
